@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>מקריא תרגילים</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f5f2,#11140f);--card:light-dark(#fff,#1a1f17);--ink:light-dark(#1b1f18,#e8ece3);--mut:light-dark(#5d6656,#9aa592);--line:light-dark(#dfe3da,#2c3428);--acc:#3f7d2c;--acc2:light-dark(#e6f1df,#203019);--warn:#b4462b}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Assistant,Arial,sans-serif;overflow-x:clip}
+header{background:var(--acc);color:#fff;padding:22px max(5vw,16px)}
+header h1{margin:0;font-size:clamp(26px,4vw,40px);line-height:1.1}
+header p{margin:4px 0 0;opacity:.9}
+main{max-width:1100px;margin:0 auto;padding:20px max(4vw,14px) 60px;display:grid;gap:18px}
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+h2{margin:0 0 10px;font-size:20px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+input,select,textarea,button{font:inherit;font-size:16px;color:inherit}
+input[type=text],input[type=password],select,textarea{background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:9px 11px}
+textarea{width:100%;min-height:260px;resize:vertical;line-height:1.7}
+button{min-height:44px;padding:0 16px;border-radius:9px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-weight:600}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid #8cc46f;outline-offset:2px}
+.hint{color:var(--mut);font-size:14px}
+.drop{border:2px dashed var(--line);border-radius:12px;padding:18px;text-align:center;cursor:pointer}
+.drop.on{border-color:var(--acc);background:var(--acc2)}
+table{width:100%;border-collapse:collapse}
+th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:start;vertical-align:middle}
+th{font-size:14px;color:var(--mut);font-weight:600}
+td input[type=range]{width:110px}
+.trk{display:grid;gap:8px;border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:10px}
+.trk h3{margin:0;font-size:18px}
+audio{width:100%;height:40px}
+.err{color:var(--warn);font-weight:600}
+code{background:var(--acc2);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+details summary{cursor:pointer;font-weight:600}
+@media(max-width:600px){.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{border:0;padding:3px 0}}
+@media(prefers-reduced-motion:no-preference){button{transition:filter .15s}button:hover:not(:disabled){filter:brightness(1.07)}}
+</style>
+</head>
+<body>
+<header><h1>מקריא תרגילים</h1><p>PDF או Word ← טקסט ← קול לכל דמות ← קובץ MP3</p></header>
+<main>
+
+<section>
+  <h2>1. מפתח Google Text-to-Speech</h2>
+  <div class="row">
+    <input id="key" type="password" placeholder="API Key" style="flex:1 1 260px" autocomplete="off">
+    <label class="row" style="gap:6px"><input id="saveKey" type="checkbox"> לשמור בדפדפן הזה</label>
+    <button id="loadVoices">טען קולות עבריים</button>
+  </div>
+  <p class="hint" id="keyMsg">בלי מפתח אפשר רק להשמיע בדפדפן (בלי קובץ).</p>
+  <details><summary>איך משיגים מפתח</summary>
+    <ol class="hint">
+      <li>נכנסים ל-<a href="https://console.cloud.google.com/apis/library/texttospeech.googleapis.com" target="_blank" rel="noopener">Google Cloud Console</a> ומפעילים את Cloud Text-to-Speech API.</li>
+      <li>APIs &amp; Services ← Credentials ← Create credentials ← API key.</li>
+      <li>מומלץ להגביל את המפתח ל-Text-to-Speech API בלבד.</li>
+      <li>יש מכסה חינמית חודשית; מעבר לה התשלום לפי כמות תווים.</li>
+    </ol>
+  </details>
+</section>
+
+<section>
+  <h2>2. טקסט התרגיל</h2>
+  <div class="drop" id="drop" tabindex="0">גרור לכאן קובץ PDF / Word (‎.docx‎ / ‎.txt‎) או לחץ לבחירה
+    <input id="file" type="file" accept=".pdf,.docx,.txt" hidden multiple></div>
+  <p class="hint">כל שורה בצורה <code>שם: טקסט</code> נקראת בקול של הדמות. שורה בלי שם נקראת בקול הקריין.
+    <code>[הפסקה 3]</code> מוסיף 3 שניות שקט. שורה שמתחילה ב-<code>#</code> או ב-<code>תרגיל</code> פותחת קובץ חדש. טקסט בסוגריים עגולים לא מוקרא.</p>
+  <textarea id="txt" spellcheck="false"></textarea>
+  <p class="hint">דוגמה לתרגיל, אפשר למחוק ולהדביק את שלך. אפשר לתקן כאן ידנית כל מה שזוהה מהקובץ.</p>
+  <div class="row"><button class="pri" id="parse">זהה דמויות ותרגילים</button>
+    <label class="row" style="gap:6px">שקט בין שורות <input id="gap" type="number" value="0.7" step="0.1" min="0" style="width:70px;padding:6px"> שנ'</label></div>
+</section>
+
+<section>
+  <h2>קולות אמיתיים (שיבוט קול)</h2>
+  <p class="hint">מקליטים 15–60 שניות של אדם שהסכים, והמערכת יוצרת ממנו קול שמקריא כל טקסט. השיבוט נעשה ב-ElevenLabs עם המפתח שלך.</p>
+  <div class="row">
+    <input id="elKey" type="password" placeholder="ElevenLabs API Key" style="flex:1 1 240px" autocomplete="off">
+    <select id="elModel" aria-label="מודל"><option value="eleven_v3">Eleven v3</option><option value="eleven_v4">Eleven v4</option></select>
+    <button id="elLoad">טען את הקולות שלי</button>
+  </div>
+  <p class="hint" id="elMsg">המפתח נשמר בדפדפן הזה בלבד (אם סימנת "לשמור" למעלה).</p>
+  <div id="rec" style="display:grid;gap:10px;border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:8px">
+    <div class="row"><label>שם הקול <input id="recName" type="text" placeholder="למשל: משה – רבש״ץ" style="width:220px"></label></div>
+    <p class="hint" style="margin:0">טקסט מוצע להקראה, בקול רגיל ובמקום שקט:<br><b>חמ"ל, כאן רבש"ץ. אני מעדכן תמונת מצב: כל הכוחות פרוסים בגזרות, אין חריגים. בשעה הקרובה נבצע סריקה בוותיקים ובשכונה הצעירה. אם יש שאלות, אני זמין בקשר. עבור.</b></p>
+    <div class="row">
+      <button id="recBtn">● התחל הקלטה</button>
+      <label class="row" style="gap:6px"><span class="hint">או קובץ:</span><input id="recFile" type="file" accept="audio/*"></label>
+      <span id="recTime" class="hint"></span>
+    </div>
+    <audio id="recPlay" controls hidden></audio>
+    <label class="row" style="gap:6px"><input id="recOk" type="checkbox"> האדם בהקלטה הסכים שהקול שלו ישובט וישמש לתרגילים</label>
+    <div class="row"><button class="pri" id="recMake" disabled>צור קול</button><span id="recMsg" class="hint"></span></div>
+  </div>
+</section>
+
+<section>
+  <h2>מילון הגייה</h2>
+  <p class="hint">קיצורים שהמנוע עלול לקרוא לא נכון. כל שורה: <code>כתוב = איך להגיד</code>. ההחלפה חלה רק על הקול, לא על הטקסט.</p>
+  <textarea id="dict" spellcheck="false" style="min-height:140px"></textarea>
+  <div class="row"><button id="dictReset">החזר ברירת מחדל</button></div>
+</section>
+
+<section>
+  <h2>3. דמויות וקולות</h2>
+  <div style="overflow-x:auto"><table class="stack"><thead><tr><th>דמות</th><th>קול</th><th>מהירות</th><th>גובה</th><th>אפקט קשר</th><th></th></tr></thead><tbody id="chars"></tbody></table></div>
+  <p class="hint" id="charsHint">לחץ "זהה דמויות" כדי לראות את הרשימה.</p>
+</section>
+
+<section>
+  <h2>4. קבצי שמע</h2>
+  <div class="row"><button class="pri" id="all" disabled>צור את כולם</button><button id="dlAll" disabled>הורד הכל כ-ZIP (MP3)</button><span class="hint" id="allMsg"></span></div>
+  <div id="tracks"></div>
+</section>
+
+</main>
+<script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mammoth@1.6.0/mammoth.browser.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s), SR=24000, NARR='קריין';
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let VOICES=[['he-IL-Wavenet-B','Wavenet B — גבר'],['he-IL-Wavenet-D','Wavenet D — גבר'],['he-IL-Wavenet-A','Wavenet A — אישה'],['he-IL-Wavenet-C','Wavenet C — אישה'],['he-IL-Standard-B','Standard B — גבר'],['he-IL-Standard-D','Standard D — גבר'],['he-IL-Standard-A','Standard A — אישה'],['he-IL-Standard-C','Standard C — אישה']];
+let chars={}, tracks=[], cache=new Map();
+let ELV=[];try{ELV=JSON.parse(localStorage.getItem('tts_elv')||'[]')}catch(e){}
+const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
+
+$('#txt').value=ls.get('tts_txt')||`# תרגיל 1 — חדירה לגדר
+קריין: השעה שתיים בלילה. מתקבלת התרעה מגדר המערכת בגזרה הצפונית.
+מוקד: כאן מוקד, התרעה בגדר בגזרה צפון, נקודה שבע. מבקש בדיקה.
+רבש"ץ: כאן רבש"ץ, קיבלתי. כיתת כוננות, להתייצב בנשקייה.
+[הפסקה 2]
+(הערה למדריך: לבדוק זמן תגובה)
+סייר: כאן סייר, אני ליד נקודה שבע. רואה חור בגדר ועקבות לכיוון היישוב.
+
+# תרגיל 2 — אירוע רפואי
+קריין: בשעה שמונה בבוקר מתקבלת קריאה על אדם שהתמוטט ליד בית הכנסת.
+מוקד: כאן מוקד, דיווח על אדם מחוסר הכרה. חובש היישוב, השב.
+חובש: כאן חובש, יוצא עכשיו, זמן הגעה שתי דקות.`;
+if(ls.get('tts_key')){$('#key').value=ls.get('tts_key');$('#saveKey').checked=true}
+$('#txt').addEventListener('input',()=>ls.set('tts_txt',$('#txt').value));
+if(ls.get('tts_elkey'))$('#elKey').value=ls.get('tts_elkey');
+if(ls.get('tts_elmodel'))$('#elModel').value=ls.get('tts_elmodel');
+const saveKey=()=>{ls.set('tts_key',$('#saveKey').checked?$('#key').value:null);ls.set('tts_elkey',$('#saveKey').checked?$('#elKey').value:null)};
+$('#saveKey').onchange=saveKey;$('#key').oninput=saveKey;$('#elKey').oninput=saveKey;
+$('#elModel').onchange=()=>{ls.set('tts_elmodel',$('#elModel').value);invalidate()};
+
+/* ---------- pronunciation dictionary ---------- */
+const DICT0=`רבש"ץ = רַבְשַׁץ
+חמ"ל = חַמָּל
+צח"י = צָחִי
+ש"ג = שִׁין גִּימֶל
+ש.ג = שִׁין גִּימֶל
+הגמ"ר = הַגְּמָר
+תמנ"צ = תמונת מצב
+מ"פ = מֶם פֵּא
+כב"א = כַּבָּאוּת
+ממ"ד = מַמָּד
+רמ"ט = רַמָּט
+השת"מ = הַשְׁתָם
+צה"ל = צַהַל
+חפ"ק = חַפַּק
+א' = אָלֶף
+ב' = בֵּית
+ג' = גִּימֶל
+ט' = טֵית`;
+$('#dict').value=ls.get('tts_dict')||DICT0;
+$('#dict').oninput=()=>{ls.set('tts_dict',$('#dict').value);cache.clear();invalidate()};
+$('#dictReset').onclick=()=>{$('#dict').value=DICT0;ls.set('tts_dict',null);cache.clear();invalidate()};
+const norm=s=>s.replace(/[״“”]/g,'"').replace(/[׳‘’]/g,"'");
+function pron(t){
+  const pairs=$('#dict').value.split('\n').map(l=>l.split('=')).filter(p=>p.length===2&&p[0].trim()).map(p=>[norm(p[0].trim()),p[1].trim()]).sort((a,b)=>b[0].length-a[0].length);
+  t=norm(t);for(const [a,b] of pairs)t=t.split(a).join(b);return t;
+}
+const RADIO=/^(כוח|רבש"ץ|תצפית|ש"ג|צח"י|מוקד|חמ"ל|מש"ק|סייר)/;
+
+/* ---------- file reading ---------- */
+if(window.pdfjsLib)pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+const HEB=/[֐-׿]/;
+async function readPdf(buf){
+  const pdf=await pdfjsLib.getDocument({data:buf}).promise; let out=[];
+  for(let p=1;p<=pdf.numPages;p++){
+    const tc=await (await pdf.getPage(p)).getTextContent(), rows=new Map();
+    for(const it of tc.items){if(!it.str)continue;const y=Math.round(it.transform[5]/3);(rows.get(y)||rows.set(y,[]).get(y)).push(it)}
+    [...rows.keys()].sort((a,b)=>b-a).forEach(y=>{const r=rows.get(y),rtl=r.some(i=>HEB.test(i.str));
+      r.sort((a,b)=>rtl?b.transform[4]-a.transform[4]:a.transform[4]-b.transform[4]);
+      out.push(r.map(i=>i.str).join(' ').replace(/\s+/g,' ').trim())});
+    out.push('');
+  }
+  return out.join('\n');
+}
+async function readFile(f){
+  const n=f.name.toLowerCase(), buf=await f.arrayBuffer();
+  if(n.endsWith('.pdf')){if(!window.pdfjsLib)throw Error('ספריית PDF לא נטענה');return readPdf(buf)}
+  if(n.endsWith('.docx')){if(!window.mammoth)throw Error('ספריית Word לא נטענה');return (await mammoth.extractRawText({arrayBuffer:buf})).value}
+  if(n.endsWith('.doc'))throw Error('קובץ ‎.doc‎ ישן — שמור אותו מחדש כ-‎.docx‎ ב-Word');
+  return new TextDecoder().decode(buf);
+}
+async function loadFiles(files){
+  const parts=[];
+  for(const f of files){try{const t=(await readFile(f)).replace(/\n{3,}/g,'\n\n').trim();parts.push(files.length>1&&!/^(#|תרגיל)/.test(t)?`# ${f.name.replace(/\.\w+$/,'')}\n${t}`:t)}catch(e){parts.push(`(שגיאה בקובץ ${f.name}: ${e.message})`)}}
+  $('#txt').value=parts.join('\n\n');ls.set('tts_txt',$('#txt').value);parse();
+}
+const drop=$('#drop'),fi=$('#file');
+drop.onclick=()=>fi.click();drop.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();fi.click()}};
+fi.onchange=()=>fi.files.length&&loadFiles([...fi.files]);
+drop.ondragover=e=>{e.preventDefault();drop.classList.add('on')};drop.ondragleave=()=>drop.classList.remove('on');
+drop.ondrop=e=>{e.preventDefault();drop.classList.remove('on');e.dataTransfer.files.length&&loadFiles([...e.dataTransfer.files])};
+
+/* ---------- parsing ---------- */
+function parse(){
+  tracks=[];let cur=null;const used=[];
+  const push=()=>{if(cur&&cur.items.length)tracks.push(cur)};
+  for(let line of $('#txt').value.split('\n')){
+    line=line.trim();if(!line)continue;
+    if(/^#/.test(line)||/^תרגיל(\s|$)/.test(line)&&line.length<60&&!/[:：]/.test(line.slice(0,12))){push();cur={title:line.replace(/^#+\s*/,''),items:[]};continue}
+    cur=cur||{title:'תרגיל',items:[]};
+    const pm=line.match(/^\[(?:הפסקה|pause)\s*([\d.]+)?[^\]]*\]$/i);
+    if(pm){cur.items.push({pause:parseFloat(pm[1])||1.5});continue}
+    line=line.replace(/\([^)]*\)/g,'').trim();if(!line)continue;
+    let who=NARR,text=line;const m=line.match(/^([^:：]{1,25})[:：]\s*(.+)$/);
+    if(m&&!/^\d/.test(m[1])&&m[1].trim().split(/\s+/).length<=3){who=m[1].trim();text=m[2]}
+    if(!used.includes(who))used.push(who);
+    cur.items.push({who,text});
+  }
+  push();
+  used.forEach((w,i)=>{if(!chars[w]){const v=w===NARR?VOICES[2]:VOICES[(i+(used.includes(NARR)?-1:0)+VOICES.length)%VOICES.length];
+    chars[w]={voice:v[0],rate:1,pitch:w===NARR?0:((i%3)-1)*2,radio:RADIO.test(norm(w))}}});
+  for(const k of Object.keys(chars))if(!used.includes(k))delete chars[k];
+  renderChars();renderTracks();
+}
+$('#parse').onclick=parse;
+
+function renderChars(){
+  const names=Object.keys(chars);
+  $('#charsHint').textContent=names.length?`${names.length} דמויות. "קריין" = שורות בלי שם.`:'לא נמצאו שורות להקראה.';
+  $('#chars').innerHTML=names.map((n,i)=>{const c=chars[n];return `<tr data-n="${i}">
+    <td><b>${esc(n)}</b></td>
+    <td><select data-f="voice" aria-label="קול"><optgroup label="Google">${VOICES.map(v=>`<option value="${esc(v[0])}"${v[0]===c.voice?' selected':''}>${esc(v[1])}</option>`).join('')}</optgroup>${ELV.length?`<optgroup label="קולות אמיתיים">${ELV.map(v=>`<option value="el:${esc(v[0])}"${'el:'+v[0]===c.voice?' selected':''}>${esc(v[1])}</option>`).join('')}</optgroup>`:''}</select></td>
+    <td><input type="range" data-f="rate" min="0.6" max="1.6" step="0.05" value="${c.rate}" aria-label="מהירות"> <span>${c.rate}</span></td>
+    <td><input type="range" data-f="pitch" min="-10" max="10" step="1" value="${c.pitch}" aria-label="גובה"> <span>${c.pitch}</span></td>
+    <td><label><input type="checkbox" data-f="radio"${c.radio?' checked':''}> קשר</label></td>
+    <td><button data-try>נסה</button></td></tr>`}).join('');
+  $('#chars').querySelectorAll('tr').forEach(tr=>{const n=names[+tr.dataset.n],c=chars[n];
+    tr.querySelectorAll('[data-f]').forEach(el=>el.oninput=()=>{const f=el.dataset.f;c[f]=f==='radio'?el.checked:f==='voice'?el.value:+el.value;if(el.nextElementSibling)el.nextElementSibling.textContent=el.value;invalidate()});
+    tr.querySelector('[data-try]').onclick=()=>tryVoice(n,tr.querySelector('[data-try]'))});
+}
+function invalidate(){tracks.forEach(t=>t.blob=null);renderTracks()}
+
+/* ---------- TTS ---------- */
+const key=()=>$('#key').value.trim(), elKey=()=>$('#elKey').value.trim();
+const isEl=c=>/^el:/.test(c.voice), hasKey=c=>isEl(c)?!!elKey():!!key();
+const decoder=new OfflineAudioContext(1,1,SR);
+async function synthEl(text,c){
+  const r=await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(c.voice.slice(3))}?output_format=mp3_44100_128`,{method:'POST',
+    headers:{'xi-api-key':elKey(),'Content-Type':'application/json',Accept:'audio/mpeg'},
+    body:JSON.stringify({text,model_id:$('#elModel').value,voice_settings:{stability:0.5,similarity_boost:0.8}})});
+  if(!r.ok)throw Error(await elErr(r));
+  return decoder.decodeAudioData(await r.arrayBuffer());
+}
+async function elErr(r){try{const j=await r.json(),d=j.detail;return 'ElevenLabs: '+(typeof d==='string'?d:d?.message||JSON.stringify(j))}catch(e){return 'ElevenLabs שגיאה '+r.status}}
+async function synth(text,c){
+  text=pron(text);
+  const id=[c.voice,c.rate,c.pitch,isEl(c)?$('#elModel').value:'',text].join('|');if(cache.has(id))return cache.get(id);
+  if(isEl(c)){if(!elKey())throw Error('הדמות משתמשת בקול אמיתי — צריך מפתח ElevenLabs.');const b=await synthEl(text,c);cache.set(id,b);return b}
+  if(!key())throw Error('הדמות משתמשת בקול Google — צריך מפתח Google (שלב 1).');
+  const ac={audioEncoding:'LINEAR16',sampleRateHertz:SR,speakingRate:c.rate};if(!/Chirp/i.test(c.voice))ac.pitch=c.pitch;
+  const r=await fetch('https://texttospeech.googleapis.com/v1/text:synthesize?key='+encodeURIComponent(key()),{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({input:{text},voice:{languageCode:'he-IL',name:c.voice},audioConfig:ac})});
+  const j=await r.json();if(!r.ok)throw Error(j.error?.message||('שגיאה '+r.status));
+  const bin=atob(j.audioContent),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+  const buf=await decoder.decodeAudioData(u.buffer);cache.set(id,buf);return buf;
+}
+function chunks(t){if(t.length<=1400)return[t];const out=[];let cur='';for(const s of t.split(/(?<=[.!?،,;])\s+/)){if((cur+' '+s).length>1400&&cur){out.push(cur);cur=s}else cur=cur?cur+' '+s:s}if(cur)out.push(cur);return out}
+$('#loadVoices').onclick=async()=>{
+  if(!key())return $('#keyMsg').textContent='הכנס קודם מפתח.';
+  try{const r=await fetch('https://texttospeech.googleapis.com/v1/voices?languageCode=he-IL&key='+encodeURIComponent(key())),j=await r.json();
+    if(!r.ok)throw Error(j.error?.message||r.status);
+    VOICES=j.voices.map(v=>[v.name,`${v.name.replace('he-IL-','')} — ${v.ssmlGender==='MALE'?'גבר':v.ssmlGender==='FEMALE'?'אישה':'?'}`]).sort((a,b)=>a[0].localeCompare(b[0]));
+    $('#keyMsg').textContent=`המפתח תקין. נטענו ${VOICES.length} קולות עבריים.`;renderChars();
+  }catch(e){$('#keyMsg').innerHTML=`<span class="err">${esc(e.message)}</span>`}
+};
+
+/* ---------- mixing ---------- */
+function shaper(ctx){const s=ctx.createWaveShaper(),n=1024,c=new Float32Array(n);for(let i=0;i<n;i++){const x=i*2/n-1;c[i]=Math.tanh(3*x)/Math.tanh(3)}s.curve=c;return s}
+async function build(items){
+  const gap=Math.max(0,+$('#gap').value||0),segs=[];let t=0.3;
+  for(const it of items){
+    if(it.pause){t+=it.pause;continue}
+    const c=chars[it.who];
+    for(const p of chunks(it.text)){const buf=await synth(p,c);const lead=c.radio?0.15:0,tail=c.radio?0.3:0;
+      segs.push({buf,c,at:t,lead});t+=lead+buf.duration+tail+gap}
+  }
+  const ctx=new OfflineAudioContext(1,Math.ceil((t+0.3)*SR),SR);
+  for(const s of segs){
+    const src=ctx.createBufferSource();src.buffer=s.buf;
+    if(s.c.radio){
+      const hp=ctx.createBiquadFilter();hp.type='highpass';hp.frequency.value=350;
+      const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=3000;
+      const g=ctx.createGain();g.gain.value=0.85;
+      src.connect(hp).connect(lp).connect(shaper(ctx)).connect(g).connect(ctx.destination);
+      const o=ctx.createOscillator(),og=ctx.createGain();o.frequency.value=1250;og.gain.value=0.12;o.connect(og).connect(ctx.destination);o.start(s.at);o.stop(s.at+0.07);
+      const nl=Math.floor(0.18*SR),nb=ctx.createBuffer(1,nl,SR),d=nb.getChannelData(0);for(let i=0;i<nl;i++)d[i]=(Math.random()*2-1)*0.25*(1-i/nl);
+      const ns=ctx.createBufferSource(),bp=ctx.createBiquadFilter();ns.buffer=nb;bp.type='bandpass';bp.frequency.value=1800;ns.connect(bp).connect(ctx.destination);ns.start(s.at+s.lead+s.buf.duration+0.03);
+    }else src.connect(ctx.destination);
+    src.start(s.at+s.lead);
+  }
+  return ctx.startRendering();
+}
+function toWav(ab){const d=ab.getChannelData(0),b=new ArrayBuffer(44+d.length*2),v=new DataView(b),w=(o,s)=>[...s].forEach((ch,i)=>v.setUint8(o+i,ch.charCodeAt(0)));
+  w(0,'RIFF');v.setUint32(4,36+d.length*2,true);w(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,ab.sampleRate,true);v.setUint32(28,ab.sampleRate*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,d.length*2,true);
+  for(let i=0;i<d.length;i++)v.setInt16(44+i*2,Math.max(-1,Math.min(1,d[i]))*32767,true);return new Blob([b],{type:'audio/wav'})}
+function toMp3(ab){const d=ab.getChannelData(0),pcm=new Int16Array(d.length);for(let i=0;i<d.length;i++)pcm[i]=Math.max(-1,Math.min(1,d[i]))*32767;
+  const enc=new lamejs.Mp3Encoder(1,SR,64),out=[];for(let i=0;i<pcm.length;i+=1152){const m=enc.encodeBuffer(pcm.subarray(i,i+1152));if(m.length)out.push(new Uint8Array(m))}
+  const e=enc.flush();if(e.length)out.push(new Uint8Array(e));return new Blob(out,{type:'audio/mpeg'})}
+function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
+const clean=s=>norm(s).replace(/[\\/:*?"<>|]/g,'').replace(/\s+/g,' ').slice(0,90).trim();
+const split=t=>{const p=(t.title||'תרגיל').split('|');return p.length>1?[p[0].trim(),p.slice(1).join('|').trim()]:['',p[0].trim()]};
+const fname=t=>{const [g,n]=split(t);return clean(g?`${g} - ${n}`:n)};
+const openGroups=new Set();
+
+/* ---------- tracks UI ---------- */
+function renderTracks(){
+  $('#all').disabled=!tracks.length;$('#dlAll').disabled=!tracks.some(t=>t.audio);
+  const card=(t,i)=>{const lines=t.items.filter(x=>x.text).length,who=[...new Set(t.items.filter(x=>x.who).map(x=>x.who))];return `<div class="trk" data-i="${i}">
+    <h3>${esc(split(t)[1])}</h3><div class="hint">${esc(who.join(', '))} · ${lines} שורות${t.audio?` · ${t.audio.duration.toFixed(0)} שניות`:''}</div>
+    ${t.url?`<audio controls src="${t.url}"></audio>`:''}
+    <div class="row"><button class="pri" data-a="make">${t.audio?'צור מחדש':'צור קובץ שמע'}</button>
+      <button data-a="mp3"${t.audio?'':' disabled'}>הורד MP3</button><button data-a="wav"${t.audio?'':' disabled'}>הורד WAV</button>
+      <button data-a="speak">השמעה בדפדפן</button></div><div class="msg"></div></div>`};
+  const groups=[];tracks.forEach((t,i)=>{const g=split(t)[0];let G=groups.find(x=>x.g===g);if(!G)groups.push(G={g,list:[]});G.list.push([t,i])});
+  $('#tracks').innerHTML=!tracks.length?'<p class="hint">עוד אין תרגילים. לחץ "זהה דמויות ותרגילים".</p>':
+    groups.length===1&&!groups[0].g?groups[0].list.map(([t,i])=>card(t,i)).join(''):
+    groups.map((G,k)=>`<details class="grp" data-g="${esc(G.g)}"${openGroups.has(G.g)||(!openGroups.size&&k===0)?' open':''} style="margin-top:12px"><summary style="font-size:18px;min-height:44px;display:flex;align-items:center;gap:8px">${esc(G.g||'ללא כותרת')} <span class="hint">· ${G.list.length} קבצים · ${G.list.filter(([t])=>t.audio).length} מוכנים</span></summary>${G.list.map(([t,i])=>card(t,i)).join('')}</details>`).join('');
+  $('#tracks').querySelectorAll('details.grp').forEach(d=>d.ontoggle=()=>{d.open?openGroups.add(d.dataset.g):openGroups.delete(d.dataset.g)});
+  $('#tracks').querySelectorAll('.trk').forEach(el=>{const t=tracks[+el.dataset.i];
+    el.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>act(b.dataset.a,t,el))});
+}
+async function make(t,el){
+  if(!key()&&!elKey())throw Error('כדי ליצור קובץ צריך מפתח Google או ElevenLabs. בינתיים אפשר "השמעה בדפדפן".');
+  el&&(el.querySelector('.msg').textContent='יוצר קול…');
+  t.audio=await build(t.items);t.url&&URL.revokeObjectURL(t.url);t.url=URL.createObjectURL(toWav(t.audio));
+}
+async function act(a,t,el){
+  const msg=el.querySelector('.msg');msg.textContent='';
+  try{
+    if(a==='make'){el.querySelectorAll('button').forEach(b=>b.disabled=true);await make(t,el);renderTracks()}
+    if(a==='wav')download(toWav(t.audio),fname(t)+'.wav');
+    if(a==='mp3'){if(!window.lamejs)throw Error('ספריית MP3 לא נטענה — הורד WAV');download(toMp3(t.audio),fname(t)+'.mp3')}
+    if(a==='speak')speak(t.items);
+  }catch(e){renderTracks();const m=$(`.trk[data-i="${tracks.indexOf(t)}"] .msg`);if(m)m.innerHTML=`<span class="err">${esc(e.message)}</span>`}
+}
+$('#all').onclick=async()=>{$('#all').disabled=true;for(const t of tracks){const i=tracks.indexOf(t);$('#allMsg').textContent=`יוצר ${i+1} מתוך ${tracks.length}…`;if(t.audio)continue;try{await make(t,$(`.trk[data-i="${i}"]`));renderTracks()}catch(e){renderTracks();$(`.trk[data-i="${i}"] .msg`).innerHTML=`<span class="err">${esc(e.message)}</span>`;break}}$('#all').disabled=false;const n=tracks.filter(t=>t.audio).length;$('#allMsg').textContent=`${n} מתוך ${tracks.length} מוכנים`};
+$('#dlAll').onclick=async()=>{
+  const ready=tracks.filter(t=>t.audio),mp3=!!window.lamejs,ext=mp3?'.mp3':'.wav';
+  if(!window.JSZip){for(const t of ready){download(mp3?toMp3(t.audio):toWav(t.audio),fname(t)+ext);await new Promise(r=>setTimeout(r,600))}return}
+  $('#allMsg').textContent='אורז…';const z=new JSZip(),seen=new Set();
+  for(const t of ready){const [g,n]=split(t);let p=(g?clean(g)+'/':'')+clean(n);while(seen.has(p))p+='_';seen.add(p);z.file(p+ext,mp3?toMp3(t.audio):toWav(t.audio));await new Promise(r=>setTimeout(r,0))}
+  download(await z.generateAsync({type:'blob'}),'תרגילים-שמע.zip');$('#allMsg').textContent=`${ready.length} קבצים`;
+};
+
+async function tryVoice(n,btn){
+  const c=chars[n],sample='שלום, זה הקול של '+n+'.';
+  if(!hasKey(c))return speak([{who:n,text:sample}]);
+  btn.disabled=true;try{const ab=await build([{who:n,text:sample}]);new Audio(URL.createObjectURL(toWav(ab))).play()}catch(e){$('#charsHint').innerHTML=`<span class="err">${esc(e.message)}</span>`}btn.disabled=false;
+}
+/* ---------- real voices (ElevenLabs cloning) ---------- */
+const saveElv=()=>{try{localStorage.setItem('tts_elv',JSON.stringify(ELV))}catch(e){}};
+$('#elLoad').onclick=async()=>{
+  if(!elKey())return $('#elMsg').textContent='הכנס קודם מפתח ElevenLabs.';
+  try{const r=await fetch('https://api.elevenlabs.io/v1/voices',{headers:{'xi-api-key':elKey()}});if(!r.ok)throw Error(await elErr(r));
+    const j=await r.json();ELV=j.voices.filter(v=>v.category!=='premade').map(v=>[v.voice_id,v.name]);
+    if(!ELV.length)ELV=j.voices.map(v=>[v.voice_id,v.name]);saveElv();renderChars();
+    $('#elMsg').textContent=`המפתח תקין. ${ELV.length} קולות זמינים בבחירת הקול של כל דמות.`;
+  }catch(e){$('#elMsg').innerHTML=`<span class="err">${esc(e.message)}</span>`}
+};
+let recBlob=null,mr=null,recT=0,recTimer=null;
+const recReady=()=>{$('#recMake').disabled=!(recBlob&&$('#recOk').checked&&$('#recName').value.trim())};
+$('#recOk').onchange=recReady;$('#recName').oninput=recReady;
+function setSample(b){recBlob=b;const a=$('#recPlay');a.src&&URL.revokeObjectURL(a.src);a.src=URL.createObjectURL(b);a.hidden=false;recReady()}
+$('#recFile').onchange=()=>{const f=$('#recFile').files[0];if(f)setSample(f)};
+$('#recBtn').onclick=async()=>{
+  if(mr&&mr.state==='recording'){mr.stop();return}
+  try{
+    const st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});
+    const parts=[];mr=new MediaRecorder(st);mr.ondataavailable=e=>e.data.size&&parts.push(e.data);
+    mr.onstop=()=>{st.getTracks().forEach(t=>t.stop());clearInterval(recTimer);$('#recBtn').textContent='● הקלט מחדש';setSample(new Blob(parts,{type:mr.mimeType||'audio/webm'}))};
+    mr.start();recT=0;$('#recBtn').textContent='■ עצור';$('#recTime').textContent='0 שנ׳';
+    recTimer=setInterval(()=>{recT++;$('#recTime').textContent=`${recT} שנ׳${recT<15?' — המשך עד 15 לפחות':''}`;if(recT>=120)mr.stop()},1000);
+  }catch(e){$('#recMsg').innerHTML=`<span class="err">אין גישה למיקרופון. אפשר לבחור קובץ הקלטה במקום.</span>`}
+};
+$('#recMake').onclick=async()=>{
+  if(!elKey())return $('#recMsg').innerHTML='<span class="err">צריך מפתח ElevenLabs.</span>';
+  const b=$('#recMake');b.disabled=true;$('#recMsg').textContent='מעבד הקלטה…';
+  try{
+    let file;try{const ab=await new OfflineAudioContext(1,1,44100).decodeAudioData(await recBlob.arrayBuffer());
+      if(ab.duration<5)throw Error('short');file=new File([toWav(ab)],'sample.wav',{type:'audio/wav'})}
+    catch(e){if(e.message==='short')throw Error('ההקלטה קצרה מדי — צריך לפחות 10–15 שניות.');file=new File([recBlob],recBlob.name||'sample.webm',{type:recBlob.type})}
+    const fd=new FormData();fd.append('name',$('#recName').value.trim());fd.append('files',file);fd.append('remove_background_noise','true');
+    fd.append('description','קול לתרגילי חמ"ל — באישור הדובר');
+    $('#recMsg').textContent='יוצר קול…';
+    const r=await fetch('https://api.elevenlabs.io/v1/voices/add',{method:'POST',headers:{'xi-api-key':elKey()},body:fd});
+    if(!r.ok)throw Error(await elErr(r));const j=await r.json();
+    ELV=ELV.filter(v=>v[0]!==j.voice_id);ELV.push([j.voice_id,$('#recName').value.trim()]);saveElv();renderChars();
+    $('#recMsg').textContent=`הקול "${$('#recName').value.trim()}" נוצר. בחר אותו לדמות בטבלת הדמויות.`+(j.requires_verification?' (ElevenLabs מבקשים אימות — היכנס לאתר שלהם)':'');
+    recBlob=null;$('#recName').value='';$('#recOk').checked=false;$('#recPlay').hidden=true;$('#recFile').value='';
+  }catch(e){$('#recMsg').innerHTML=`<span class="err">${esc(e.message)}</span>`}
+  recReady();
+};
+
+/* browser preview (no file) */
+function speak(items){
+  const S=window.speechSynthesis;if(!S)return;S.cancel();
+  const vs=S.getVoices().filter(v=>/^he|^iw/i.test(v.lang)),names=Object.keys(chars);
+  for(const it of items){if(!it.text)continue;const u=new SpeechSynthesisUtterance(it.text),c=chars[it.who]||{rate:1,pitch:0};
+    u.lang='he-IL';if(vs.length)u.voice=vs[names.indexOf(it.who)%vs.length];u.rate=c.rate;u.pitch=Math.max(0,Math.min(2,1+c.pitch/10));S.speak(u)}
+}
+parse();
+}
+</script>
+</body>
+</html>
