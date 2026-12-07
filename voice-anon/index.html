@@ -41,7 +41,12 @@ input[type=range]{width:100%;accent-color:var(--acc);direction:ltr}
 .seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .seg button{border:0;border-radius:0;flex:1}
 .seg button.on{background:var(--sel);color:#fff}
-#status{position:fixed;bottom:0;left:0;right:0;background:#0b0f12ee;border-top:1px solid var(--line);padding:10px 14px;font-size:14px;color:var(--mut);text-align:center;min-height:42px}
+#status{position:fixed;top:10px;left:50%;transform:translateX(-50%);max-width:92%;background:#24303af2;border:1px solid var(--line);border-radius:10px;padding:8px 14px;font-size:14px;color:var(--txt);text-align:center;pointer-events:none;opacity:0;transition:opacity .25s;z-index:9}
+#status.show{opacity:1}
+.nav{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:6px 0 8px}
+.nav button{min-height:42px;padding:4px;font-size:15px}
+#tDisp{direction:ltr;text-align:center;font-variant-numeric:tabular-nums;color:var(--mut);font-size:14px;margin-top:6px}
+button.cut{border-color:var(--red);color:var(--red)}
 .hidden{display:none}
 label.chk{display:flex;gap:10px;align-items:center;margin-bottom:6px;font-size:15px}
 label.chk input{width:22px;height:22px;accent-color:var(--acc)}
@@ -78,7 +83,14 @@ input[type=file]{display:none}
         <button id="lOrig" class="on">שמע מקור</button>
         <button id="lOut">שמע אחרי עיבוד</button>
       </div>
-      <div id="waveWrap"><canvas id="wave"></canvas></div>
+      <div id="waveWrap"><canvas id="wave"></canvas><div id="tDisp"></div></div>
+      <div class="nav">
+        <button id="nStart" title="להתחלה">⏮</button>
+        <button id="nBack">−5ש׳</button>
+        <button id="nAll">🔍 הכל</button>
+        <button id="nFwd">+5ש׳</button>
+        <button id="nEnd" title="לסוף">⏭</button>
+      </div>
       <div class="ctl"><span>🔍 זום</span><input type="range" id="zoom" min="0" max="100" value="0"><output id="zoomO">x1</output></div>
       <div class="ctl"><span>↔ מיקום</span><input type="range" id="pos" min="0" max="1000" value="0"><output></output></div>
       <div class="row">
@@ -101,11 +113,12 @@ input[type=file]{display:none}
         <button id="addBeep" class="beep">🔊 צפצוף על הבחירה</button>
         <button id="addMute" class="mut">🔇 השתקת הבחירה</button>
       </div>
-      <p class="tip">לסמן: גוררים אצבע על הגל. דרך נוחה יותר: מנגנים, ולוחצים "סמן התחלה" כשהשם מתחיל ו"סמן סוף" כשהוא נגמר. לחיצה קצרה על הגל קופצת לנקודה. כל לחיצה על החצים מזיזה את הקצה ב־0.05 שניות.</p>
+      <div class="row"><button id="addCut" class="cut">✂ מחיקת הבחירה מההקלטה</button></div>
+      <p class="tip">לסמן: גוררים אצבע על הגל. דרך נוחה יותר: מנגנים, ולוחצים "סמן התחלה" כשהשם מתחיל ו"סמן סוף" כשהוא נגמר. לחיצה קצרה על הגל קופצת לנקודה. "מחיקה" מוציאה את הקטע לגמרי, וההקלטה מתקצרת. כל לחיצה על החצים מזיזה את הקצה ב־0.05 שניות.</p>
     </div>
 
     <div class="card">
-      <h2>2. קטעים מוסתרים</h2>
+      <h2>2. העריכות שלך</h2>
       <div id="regList"></div>
     </div>
 
@@ -139,9 +152,13 @@ let origAB=null, outAB=null, peaksOrig=null, peaksOut=null;
 let regions=[], sel=null, playhead=0, listen='orig';
 let node=null, playT0=0, playOff=0, playFrom=0, playTo=0, rafId=0;
 
-function status(t){$('status').textContent=t}
+let stT=0; function status(t){ const e=$('status'); e.textContent=t; e.classList.add('show'); clearTimeout(stT); stT=setTimeout(()=>e.classList.remove('show'),2800); }
 function getCtx(){ if(!ctx) ctx=new (window.AudioContext||window.webkitAudioContext)(); if(ctx.state==='suspended') ctx.resume(); return ctx; }
-function dur(){ return src? src.length/sr : 0 }
+function showingOut(){ return listen==='out' && out && !outStale }
+function dur(){ return showingOut()? out.length/sr : (src? src.length/sr : 0) }
+let outCuts=[];
+function o2out(t){ let d=0; for(const c of outCuts){ if(t>c.e) d+=c.e-c.s; else if(t>c.s) d+=t-c.s; } return Math.max(0,t-d); }
+function out2o(t){ for(const c of outCuts){ if(t>=c.s) t+=c.e-c.s; else break; } return t; }
 function clamp(v,a,b){return Math.max(a,Math.min(b,v))}
 function fmt(t){ t=Math.max(0,t); const m=Math.floor(t/60), s=t-m*60; return m+':'+(s<10?'0':'')+s.toFixed(2) }
 
@@ -162,7 +179,7 @@ async function loadBlob(f,name){
     regions=[]; sel=null; playhead=0; out=null; outAB=null; peaksOut=null; outStale=true; setListen('orig');
     $('zoom').value=0; $('pos').value=0; updZoom();
     $('editor').classList.remove('hidden');
-    $('fileInfo').textContent=(name||'הקלטה')+' · '+fmt(dur());
+    $('fileInfo').innerHTML=''; { const b1=document.createElement('bdi'); b1.textContent=(name||'הקלטה'); const b2=document.createElement('bdi'); b2.textContent=fmt(dur()); $('fileInfo').append(b1,' · ',b2); }
     renderRegs(); updSel(); draw();
     status('נטען. סמן את השם או המקום ולחץ "צפצוף" או "השתקה"');
   }catch(err){ status('לא הצלחתי לפתוח את הקובץ. נסה mp3, m4a או wav'); }
@@ -182,9 +199,9 @@ function draw(){
   const g=cv.getContext('2d'); g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,W,H);
   if(!src) return;
   const {vs,vd}=view(); const t2x=t=>(t-vs)/vd*W;
-  for(const r of regions){ g.fillStyle=r.type==='beep'?'rgba(240,160,48,.35)':'rgba(138,150,160,.35)'; g.fillRect(t2x(r.s),0,Math.max(2,t2x(r.e)-t2x(r.s)),H); }
-  if(sel){ g.fillStyle='rgba(58,141,222,.35)'; g.fillRect(t2x(sel.s),0,Math.max(2,t2x(sel.e)-t2x(sel.s)),H); g.fillStyle='#3a8dde'; g.fillRect(t2x(sel.s)-1,0,2,H); g.fillRect(t2x(sel.e)-1,0,2,H); }
-  const useOut = listen==='out' && out && !outStale;
+  if(!showingOut()){ for(const r of regions){ g.fillStyle=r.type==='beep'?'rgba(240,160,48,.35)':r.type==='cut'?'rgba(229,72,77,.35)':'rgba(138,150,160,.35)'; g.fillRect(t2x(r.s),0,Math.max(2,t2x(r.e)-t2x(r.s)),H); } }
+  if(sel&&!showingOut()){ g.fillStyle='rgba(58,141,222,.35)'; g.fillRect(t2x(sel.s),0,Math.max(2,t2x(sel.e)-t2x(sel.s)),H); g.fillStyle='#3a8dde'; g.fillRect(t2x(sel.s)-1,0,2,H); g.fillRect(t2x(sel.e)-1,0,2,H); }
+  const useOut = showingOut();
   const a = useOut? out: src, pk = useOut? peaksOut: peaksOrig;
   const spp=vd*sr/W, mid=H/2; g.fillStyle=useOut?'#6fa8ff':'#4fc3a1';
   for(let x=0;x<W;x++){
@@ -198,6 +215,7 @@ function draw(){
   const ph=curTime(); g.fillStyle='#e5484d'; g.fillRect(t2x(ph)-1,0,2,H);
   g.fillStyle='#8a9aa4'; g.font='11px system-ui'; g.textBaseline='top';
   g.textAlign='left'; g.fillText(fmt(vs),4,4); g.textAlign='right'; g.fillText(fmt(vs+vd),W-4,4);
+  $('tDisp').textContent=fmt(ph)+' / '+fmt(dur());
 }
 window.addEventListener('resize',draw);
 
@@ -206,7 +224,7 @@ window.addEventListener('resize',draw);
   const cv=$('wave'); let down=null;
   const pt=e=>{ const r=cv.getBoundingClientRect(); const {vs,vd}=view(); return clamp(vs+(e.clientX-r.left)/r.width*vd,0,dur()); };
   cv.addEventListener('pointerdown',e=>{ if(!src) return; cv.setPointerCapture(e.pointerId); down={x:e.clientX,t:pt(e),drag:false}; });
-  cv.addEventListener('pointermove',e=>{ if(!down) return; if(Math.abs(e.clientX-down.x)>6) down.drag=true; if(down.drag){ const t=pt(e); sel={s:Math.min(down.t,t),e:Math.max(down.t,t)}; updSel(); draw(); } });
+  cv.addEventListener('pointermove',e=>{ if(!down) return; if(Math.abs(e.clientX-down.x)>6) down.drag=true; if(down.drag && !showingOut()){ const t=pt(e); sel={s:Math.min(down.t,t),e:Math.max(down.t,t)}; updSel(); draw(); } });
   const up=e=>{ if(!down) return; if(!down.drag){ const t=pt(e); if(node) play(t); else { playhead=t; draw(); } } down=null; draw(); };
   cv.addEventListener('pointerup',up); cv.addEventListener('pointercancel',()=>{down=null});
 })();
@@ -230,32 +248,35 @@ $('bStop').onclick=stop;
 $('bPlaySel').onclick=()=>{ if(!sel){ status('אין בחירה'); return; } play(sel.s,sel.e,sel.s); };
 
 function setListen(m){ listen=m; $('lOrig').classList.toggle('on',m==='orig'); $('lOut').classList.toggle('on',m==='out'); }
-$('lOrig').onclick=()=>{ stop(); setListen('orig'); draw(); };
-$('lOut').onclick=async()=>{ stop(); setListen('out'); await ensureProcessed(); draw(); };
+$('lOrig').onclick=()=>{ stop(); const was=showingOut(); setListen('orig'); if(was) playhead=out2o(playhead); draw(); };
+$('lOut').onclick=async()=>{ stop(); if(listen==='out') return; const t=playhead; setListen('out'); if(await ensureProcessed()) playhead=o2out(t); draw(); };
 
 // ---------- selection ----------
-function updSel(){ $('selInfo').textContent = sel? ('בחירה: '+fmt(sel.s)+' → '+fmt(sel.e)+'  ('+(sel.e-sel.s).toFixed(2)+' שנ׳)') : 'אין בחירה'; $('selInfo').dir= sel?'rtl':'rtl'; }
-$('mStart').onclick=()=>{ if(!src) return; const t=curTime(); sel={s:t,e:(sel&&sel.e>t)?sel.e:Math.min(dur(),t+0.6)}; updSel(); draw(); };
-$('mEnd').onclick=()=>{ if(!src) return; const t=curTime(); sel={s:(sel&&sel.s<t)?sel.s:Math.max(0,t-0.6),e:t}; updSel(); draw(); };
+function updSel(){ const e=$('selInfo'); e.dir='rtl'; if(!sel){ e.textContent='אין בחירה'; return; } e.innerHTML='בחירה: <bdi dir="ltr">'+fmt(sel.s)+' → '+fmt(sel.e)+'</bdi> ('+(sel.e-sel.s).toFixed(2)+' שנ׳)'; }
+$('mStart').onclick=()=>{ if(!src||needOrig()) return; const t=curTime(); sel={s:t,e:(sel&&sel.e>t)?sel.e:Math.min(dur(),t+0.6)}; updSel(); draw(); };
+$('mEnd').onclick=()=>{ if(!src||needOrig()) return; const t=curTime(); sel={s:(sel&&sel.s<t)?sel.s:Math.max(0,t-0.6),e:t}; updSel(); draw(); };
 document.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{
   if(!sel){ status('קודם סמן קטע'); return; }
   const [k,d]=b.dataset.n.split(','); sel[k]=clamp(sel[k]+0.05*(+d),0,dur());
   if(sel.s>sel.e){ const x=sel.s; sel.s=sel.e; sel.e=x; } updSel(); draw();
 });
+function needOrig(){ if(showingOut()||listen==='out'){ status('כדי לערוך, עבור ל"שמע מקור"'); return true; } return false; }
 function addRegion(type){
+  if(needOrig()) return;
   if(!sel||sel.e-sel.s<0.03){ status('קודם סמן את הקטע של השם או המקום'); return; }
   regions.push({s:sel.s,e:sel.e,type}); regions.sort((a,b)=>a.s-b.s); sel=null; outStale=true;
-  updSel(); renderRegs(); draw(); status(type==='beep'?'נוסף צפצוף':'נוספה השתקה');
+  updSel(); renderRegs(); draw(); status(type==='beep'?'נוסף צפצוף':type==='cut'?'הקטע יימחק בעיבוד':'נוספה השתקה');
 }
-$('addBeep').onclick=()=>addRegion('beep'); $('addMute').onclick=()=>addRegion('mute');
+$('addBeep').onclick=()=>addRegion('beep'); $('addMute').onclick=()=>addRegion('mute'); $('addCut').onclick=()=>addRegion('cut');
 
 function renderRegs(){
   const L=$('regList'); L.innerHTML='';
   if(!regions.length){ L.innerHTML='<div class="empty">עוד לא סומנו קטעים</div>'; return; }
   regions.forEach((r,i)=>{
     const d=document.createElement('div'); d.className='reg';
-    d.innerHTML='<span class="tag" style="background:'+(r.type==='beep'?'var(--beep)':'var(--mute)')+'">'+(r.type==='beep'?'צפצוף':'השתקה')+'</span><span class="t">'+fmt(r.s)+' → '+fmt(r.e)+'</span>';
-    const p=document.createElement('button'); p.textContent='▶'; p.onclick=()=>play(r.s-0.7,r.e+0.7,r.s);
+    const TN={beep:['var(--beep)','צפצוף'],mute:['var(--mute)','השתקה'],cut:['var(--red)','מחיקה']}[r.type];
+    d.innerHTML='<span class="tag" style="background:'+TN[0]+'">'+TN[1]+'</span><span class="t">'+fmt(r.s)+' → '+fmt(r.e)+'</span>';
+    const p=document.createElement('button'); p.textContent='▶'; p.onclick=()=>{ if(listen!=='orig'){ stop(); setListen('orig'); } play(r.s-0.7,r.e+0.7,r.s); };
     const x=document.createElement('button'); x.textContent='✕'; x.className='stop'; x.onclick=()=>{ regions.splice(i,1); outStale=true; renderRegs(); draw(); };
     d.append(p,x); L.appendChild(d);
   });
@@ -263,7 +284,7 @@ function renderRegs(){
 
 // ---------- distortion ----------
 function updOut(){ $('pitchO').textContent=($('pitch').value>0?'+':'')+$('pitch').value; $('jitO').textContent=$('jit').value; $('robotO').textContent=$('robot').value+'%'; }
-['pitch','jit','robot','dOn'].forEach(id=>$(id).addEventListener('input',()=>{ updOut(); outStale=true; if(listen==='out') draw(); }));
+['pitch','jit','robot','dOn'].forEach(id=>$(id).addEventListener('input',()=>{ updOut(); outStale=true; if(listen==='out'){ stop(); setListen('orig'); playhead=0; draw(); } }));
 updOut();
 
 function pitchShift(x,semis,jit){
@@ -301,6 +322,16 @@ function processAll(){
       if(r.type==='beep') y[i]=y[i]*(1-env)+0.3*Math.sin(kb*(i-a))*env; else y[i]*=(1-env);
     }
   }
+  // cuts: merge overlapping, remove inside (edges already faded)
+  const cs=regions.filter(r=>r.type==='cut').map(r=>[clamp(Math.round(r.s*sr)+fade,0,y.length),clamp(Math.round(r.e*sr)-fade,0,y.length)]).filter(c=>c[1]>c[0]).sort((a,b)=>a[0]-b[0]);
+  const mg=[]; for(const c of cs){ const l=mg[mg.length-1]; if(l&&c[0]<=l[1]) l[1]=Math.max(l[1],c[1]); else mg.push(c.slice()); }
+  outCuts=mg.map(c=>({s:c[0]/sr,e:c[1]/sr}));
+  if(mg.length){
+    let keep=y.length; for(const c of mg) keep-=c[1]-c[0];
+    const z=new Float32Array(keep); let o=0, prev=0;
+    for(const c of mg){ z.set(y.subarray(prev,c[0]),o); o+=c[0]-prev; prev=c[1]; }
+    z.set(y.subarray(prev),o); y=z;
+  }
   let pk=0; for(let i=0;i<y.length;i++){ const v=Math.abs(y[i]); if(v>pk) pk=v; }
   if(pk>0.98){ const s=0.98/pk; for(let i=0;i<y.length;i++) y[i]*=s; }
   out=y; outAB=toAB(y); peaksOut=makePeaks(y); outStale=false;
@@ -312,7 +343,12 @@ async function ensureProcessed(){
   try{ processAll(); status('העיבוד הסתיים'); return true; }
   catch(e){ status('שגיאה בעיבוד'); return false; }
 }
-$('bPreview').onclick=async()=>{ getCtx(); stop(); setListen('out'); outStale=true; if(await ensureProcessed()) play(0); };
+$('bPreview').onclick=async()=>{ getCtx(); stop(); setListen('out'); outStale=true; if(await ensureProcessed()){ playhead=0; play(0); } };
+// navigation
+function jump(t){ t=clamp(t,0,Math.max(0,dur()-0.01)); if(node) play(t); else playhead=t; follow(t); draw(); }
+$('nStart').onclick=()=>jump(0); $('nEnd').onclick=()=>jump(dur()-0.5);
+$('nBack').onclick=()=>jump(curTime()-5); $('nFwd').onclick=()=>jump(curTime()+5);
+$('nAll').onclick=()=>{ $('zoom').value=0; $('pos').value=0; updZoom(); };
 
 // ---------- WAV export ----------
 function wav(a,rate){

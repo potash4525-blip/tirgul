@@ -1,6 +1,6 @@
 // Service worker: offline cache + receiving files shared from other apps (Telegram etc.)
 // Shared files are kept only in this phone's local browser storage and deleted right after loading.
-const CACHE = 'voice-anon-v1';
+const CACHE = 'voice-anon-v2';
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
