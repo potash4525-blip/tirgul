@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0e1411">
+<title>הזרמות חמ"ל – תרגול חמ"ליסטים</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0e1411;--pn:#162019;--pn2:#1d2a21;--ln:#2a3a2f;--ink:#e9f0ea;--mu:#93a69a;--ok:#4cd27a;--bad:#ff5a52;
+--phone:#3aa0ff;--mil:#9cc94f;--civ:#ff8a3d;--wave:#b884ff}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif}
+body{padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:12px;min-height:44px;padding:8px 14px;background:var(--pn2);font-weight:500}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid #fff;outline-offset:2px}
+input,select,textarea{background:#0b100d;border:1px solid var(--ln);border-radius:10px;padding:10px;font-size:16px;width:100%}
+textarea{resize:vertical;line-height:1.45}
+h1,h2,h3{margin:0;line-height:1.1}
+.hide{display:none!important}
+.wrap{max-width:900px;margin:0 auto;padding:16px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.mu{color:var(--mu);font-size:14px}
+.card{background:var(--pn);border:1px solid var(--ln);border-radius:16px;padding:14px;margin:12px 0}
+.toast{position:fixed;bottom:calc(16px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:#000c;border:1px solid var(--ln);padding:10px 16px;border-radius:12px;z-index:50;max-width:90vw}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<!-- ===== מסך פתיחה ===== -->
+<style>
+#home{min-height:100dvh;display:grid;place-items:center;padding:20px;background:radial-gradient(circle at 50% 18%,#1f3326 0,var(--bg) 60%)}
+#home .box{width:100%;max-width:440px;text-align:center}
+#home h1{font-size:40px;font-weight:800;margin:8px 0}
+#home .devs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+#home .big{width:100%;min-height:64px;font-size:20px;font-weight:700;margin-top:14px}
+.dv{min-height:84px;border:2px solid transparent;font-size:18px;font-weight:700}
+.dv.on{border-color:currentColor;background:#0b100d}
+.radar{width:150px;height:150px;margin:0 auto;border-radius:50%;border:2px solid #2f4a37;position:relative;overflow:hidden;background:repeating-radial-gradient(circle,#13221a 0 24px,#183026 25px 26px)}
+.radar::after{content:"";position:absolute;inset:0;background:conic-gradient(from 0deg,#4cd27a55,transparent 25%);animation:sw 3s linear infinite}
+@keyframes sw{to{transform:rotate(360deg)}}
+</style>
+<section id="home">
+  <div class="box">
+    <div class="radar" aria-hidden="true"></div>
+    <h1>הזרמות חמ"ל</h1>
+    <p class="mu">תרגול חמ"ליסטים · ההזרמות מגיעות לטלפון ולמכשירי הקשר, בקול</p>
+    <button class="big" id="goIns" style="background:var(--ok);color:#06200f">אני המדריך</button>
+    <div class="card" style="text-align:right">
+      <h3 style="font-size:20px">חיבור מכשיר</h3>
+      <p class="mu" style="margin:6px 0 10px">הקלידו את קוד התרגיל מהמדריך ובחרו מה המכשיר הזה מדמה.</p>
+      <input id="joinCode" inputmode="numeric" maxlength="5" placeholder="קוד תרגיל (5 ספרות)" style="text-align:center;font-size:24px;letter-spacing:6px">
+      <div class="devs" id="devPick"></div>
+      <button class="big" id="goDev">חבר מכשיר</button>
+    </div>
+  </div>
+</section>
+
+<!-- ===== מסך מכשיר ===== -->
+<style>
+#dev{min-height:100dvh;display:flex;flex-direction:column;--c:var(--civ)}
+#dev header{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:4px solid var(--c)}
+#dev header b{font-size:22px;color:var(--c)}
+.conn{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--bad);margin-inline-start:6px}
+.conn.ok{background:var(--ok)}
+.radio{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:space-around;padding:20px;gap:16px}
+.led{width:110px;height:110px;border-radius:50%;background:#26302a;box-shadow:inset 0 -8px 20px #0008;transition:.2s}
+.led.rx{background:var(--ok);box-shadow:0 0 50px var(--ok)}
+.led.tx{background:var(--bad);box-shadow:0 0 50px var(--bad)}
+.rstat{font-size:22px;font-weight:700;text-align:center;min-height:34px}
+.ptt{width:min(78vw,320px);aspect-ratio:1;border-radius:50%;font-size:30px;font-weight:800;background:radial-gradient(circle at 50% 35%,#3a4a3f,#1a241d);border:6px solid var(--c);color:var(--ink);user-select:none;-webkit-user-select:none;touch-action:none;-webkit-touch-callout:none}
+.ptt.down{background:radial-gradient(circle at 50% 35%,#ff7a72,#8d1c17);transform:scale(.97)}
+.ptt:disabled{opacity:.45}
+.tr{font-size:15px;color:var(--mu);text-align:center;max-width:520px}
+.phone{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:20px;text-align:center}
+.clock{font-size:64px;font-weight:300;letter-spacing:2px}
+.caller{font-size:34px;font-weight:700}
+.pulse{animation:pu 1s ease-in-out infinite}
+@keyframes pu{50%{opacity:.45}}
+.callbtns{display:flex;gap:40px;margin-top:20px}
+.cb{width:84px;height:84px;border-radius:50%;font-size:16px;font-weight:700}
+.cb.ans{background:var(--ok);color:#03210d}.cb.dec{background:var(--bad);color:#fff}
+.devfoot{padding:10px 16px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.devfoot button{min-height:40px;font-size:14px}
+</style>
+<section id="dev" class="hide">
+  <header>
+    <div><b id="devName">קשר</b><span class="conn" id="devConn"></span></div>
+    <span class="mu">קוד <span id="devCode"></span></span>
+  </header>
+  <div class="radio hide" id="radioUI">
+    <div class="led" id="led"></div>
+    <div class="rstat" id="rstat">האזנה</div>
+    <button class="ptt" id="ptt">לחץ דבר</button>
+    <div class="tr hide" id="trR"></div>
+  </div>
+  <div class="phone hide" id="phoneUI">
+    <div id="phIdle"><div class="clock" id="clock">--:--</div><div class="mu">ממתין לשיחות</div></div>
+    <div id="phRing" class="hide"><div class="mu">שיחה נכנסת</div><div class="caller pulse" id="callerR"></div>
+      <div class="callbtns"><button class="cb dec" id="decBtn">דחה</button><button class="cb ans" id="ansBtn">ענה</button></div></div>
+    <div id="phCall" class="hide"><div class="mu">בשיחה</div><div class="caller" id="callerC"></div><div class="mu" id="callT">00:00</div>
+      <div class="callbtns"><button class="cb dec" id="hangBtn">נתק</button></div><div class="tr hide" id="trP"></div></div>
+  </div>
+  <div class="devfoot">
+    <button id="testBtn">בדיקת קול</button>
+    <button id="trBtn">תמליל: כבוי</button>
+    <button id="leaveBtn">יציאה</button>
+  </div>
+</section>
+
+<!-- ===== מסך מדריך ===== -->
+<style>
+#ins header{position:sticky;top:0;z-index:20;background:#0e1411f2;backdrop-filter:blur(6px);border-bottom:1px solid var(--ln)}
+#ins header .wrap{padding:10px 16px}
+.code{font-size:28px;font-weight:800;letter-spacing:4px}
+.chips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:8px}
+.chip{border-radius:10px;padding:6px 8px;background:var(--pn);border:1px solid var(--ln);font-size:13px;line-height:1.25;border-inline-start:4px solid var(--c)}
+.chip b{display:block;font-size:14px}
+.chip.off{opacity:.5}
+.chip.tx{background:#5a1612;border-color:var(--bad)}
+.chip.rx{background:#123a20}
+.tabs{display:flex;gap:6px;margin-top:8px;overflow-x:auto}
+.tabs button{flex:none;min-height:38px;font-size:14px}
+.tabs button.on{background:var(--ink);color:var(--bg)}
+.exlist button{width:100%;text-align:right;margin:6px 0;padding:14px;background:var(--pn);border:1px solid var(--ln)}
+.exlist small{display:block;color:var(--mu);font-weight:400}
+.op{background:linear-gradient(135deg,#1d3324,#162019);border-color:#35583f}
+.op h3{font-size:18px;margin-bottom:6px}
+.inj{border-inline-start:6px solid var(--c)}
+.inj.sent{opacity:.92}
+.inj .hd{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.inj .hd b{font-size:17px}
+.num{display:inline-grid;place-items:center;min-width:30px;height:30px;border-radius:8px;background:var(--c);color:#0b100d;font-weight:800;margin-inline-end:6px}
+.seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:10px 0}
+.seg button{min-height:38px;font-size:13px;padding:4px;border:1px solid var(--ln);background:#0b100d}
+.seg button.on{background:var(--c);color:#0b100d;border-color:var(--c);font-weight:700}
+.send{width:100%;min-height:52px;font-size:18px;font-weight:800;background:var(--c);color:#0b100d;margin-top:8px}
+.ach{margin-top:10px;padding:10px;border-radius:10px;background:#0b100d;border:1px dashed var(--ln)}
+.ach .lab{font-size:13px;color:var(--mu)}
+.ach .row button{min-height:36px;padding:4px 12px;font-size:14px}
+.ach .row button.y.on{background:var(--ok);color:#06200f}.ach .row button.n.on{background:var(--bad)}
+.note{font-size:14px;color:#ffd68a;margin-top:8px}
+.fu{display:grid;grid-template-columns:minmax(0,1fr) 110px;gap:6px;margin-top:6px}
+.fu button{text-align:right;font-size:14px;min-height:40px;background:#0b100d;border:1px solid var(--c)}
+.fu select{font-size:14px;padding:6px}
+.st{font-size:13px;color:var(--mu);margin-top:6px;min-height:18px}
+.st b{color:var(--ink)}
+.small{font-size:13px;min-height:36px;padding:4px 10px}
+.score{font-size:14px}
+.set h3{margin:14px 0 6px;font-size:17px}
+.setrow{display:grid;grid-template-columns:110px minmax(0,1fr);gap:8px;align-items:center;margin:6px 0}
+.setrow label{font-size:14px;color:var(--mu)}
+.links .row{margin:6px 0}
+</style>
+<section id="ins" class="hide">
+  <header><div class="wrap">
+    <div class="row" style="justify-content:space-between">
+      <div><span class="mu">קוד תרגיל</span> <span class="code" id="insCode"></span><span class="conn" id="insConn"></span></div>
+      <div class="row"><button class="small" id="newCode">קוד חדש</button><button class="small" id="exitIns">יציאה</button></div>
+    </div>
+    <div class="chips" id="chips"></div>
+    <div class="tabs" id="tabs">
+      <button data-t="pick" class="on">תרגילים</button><button data-t="run">הזרמות</button><button data-t="links">חיבור מכשירים</button><button data-t="set">הגדרות</button>
+    </div>
+  </div></header>
+  <div class="wrap">
+    <div id="t-pick">
+      <div class="card">
+        <h3>בחירת תרגיל</h3>
+        <div class="exlist" id="exList"></div>
+        <div class="row" style="margin-top:8px">
+          <label class="small" style="display:inline-flex;align-items:center;background:var(--pn2);border-radius:12px;padding:8px 14px;cursor:pointer">העלאת תרגילים (Word / JSON)<input type="file" id="upFile" accept=".docx,.json,.txt" class="hide"></label>
+          <button class="small" id="pasteBtn">הדבקת טקסט</button>
+          <button class="small" id="expBtn">ייצוא כל התרגילים</button>
+        </div>
+        <div id="pasteBox" class="hide" style="margin-top:10px">
+          <textarea id="pasteTxt" rows="8" placeholder="הדביקו כאן את טקסט התרגילים (גם מ-PDF). כל תרגיל מתחיל ב'תרגיל', כל הזרמה ב'הזרמה'."></textarea>
+          <button id="pasteGo" style="margin-top:6px">המר להזרמות</button>
+        </div>
+      </div>
+      <details class="card"><summary><b>הנחיות כלליות להכשרה</b></summary><div id="gen"></div></details>
+    </div>
+    <div id="t-run" class="hide"></div>
+    <div id="t-links" class="hide">
+      <div class="card links">
+        <h3>חיבור המכשירים</h3>
+        <p class="mu">על כל מכשיר: פותחים את הקישור שלו, או נכנסים לאפליקציה ומקלידים את הקוד <b id="codeAgain"></b>. מספיק מכשיר אחד לכל סוג. הדיבור נוצר על המכשיר עצמו, ולמכשיר של המדריך אין מיקרופון פתוח, ולכן אין אקו גם כשיושבים יחד.</p>
+        <div id="linkRows"></div>
+      </div>
+    </div>
+    <div id="t-set" class="hide set"></div>
+  </div>
+</section>
+
+<style>
+#pinBox{position:fixed;inset:0;background:#000b;display:grid;place-items:center;z-index:40;padding:20px}
+#pinBox .card{width:100%;max-width:360px;text-align:center}
+#pinIn{text-align:center;font-size:28px;letter-spacing:8px;margin:12px 0}
+</style>
+<div id="pinBox" class="hide"><div class="card">
+  <h3 style="font-size:22px">כניסת מדריך</h3>
+  <p class="mu">הקלידו את קוד המדריך</p>
+  <input id="pinIn" type="password" inputmode="numeric" maxlength="8" autocomplete="off">
+  <label class="mu" style="display:flex;gap:8px;align-items:center;justify-content:center"><input type="checkbox" id="pinRem" style="width:auto"> לזכור במכשיר הזה</label>
+  <div class="row" style="justify-content:center;margin-top:12px"><button id="pinCancel">ביטול</button><button id="pinGo" style="background:var(--ok);color:#06200f;font-weight:700">כניסה</button></div>
+</div></div>
+
+<div id="toast" class="toast hide"></div>
+
+<script src="data.js"></script>
+<script src="mqtt.min.js" onerror="document.write('<script src=&quot;https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js&quot;><\/script>')"></script>
+<script>
+{
+// ---------- קבועים ----------
+const DEV = { phone:{n:'טלפון'}, mil:{n:'קשר צבאי'}, civ:{n:'קשר אזרחי'}, wave:{n:'Wave'} };
+const DK = Object.keys(DEV);
+const CH0 = {
+  rb:{n:'רבש"ץ',g:'m',p:0.85,r:1.05,d:'civ'}, kv:{n:'כוח בשטח',g:'m',p:1.0,r:1.15,d:'civ'},
+  sg:{n:'ש"ג',g:'m',p:0.95,r:1.0,d:'civ'}, tz:{n:'תצפית',g:'f',p:1.15,r:1.05,d:'mil'},
+  pl:{n:'חמ"ל פלוגה / צבא',g:'m',p:0.8,r:1.0,d:'mil'}, hg:{n:'חמ"ל הגמ"ר',g:'m',p:0.75,r:0.95,d:'mil'},
+  mk:{n:'מוקד מועצה',g:'f',p:1.2,r:1.0,d:'phone'}, cx:{n:'צח"י',g:'f',p:1.05,r:1.0,d:'phone'},
+  tm:{n:'תושב',g:'m',p:0.9,r:1.1,d:'phone'}, tf:{n:'תושבת',g:'f',p:1.3,r:1.1,d:'phone'},
+  gn:{n:'גננת',g:'f',p:1.4,r:1.05,d:'phone'}, ag:{n:'קצין / מתקשר זר',g:'m',p:0.6,r:0.9,d:'phone'}
+};
+const SND = {
+  ring:{classic:'צלצול קלאסי',digital:'צלצול דיגיטלי',old:'טלפון ישן',soft:'מרימבה'},
+  start:{squelch:'רחש פתיחה',chirp:'ציוץ עולה',beep:'ביפ',double:'ביפ כפול',none:'ללא'},
+  end:{squelch:'רחש סגירה',roger:'רוג\'ר ביפ',beep:'ביפ נמוך',down:'ציוץ יורד',double:'ביפ כפול',none:'ללא'}
+};
+const SET0 = { dev:{ phone:{ring:'classic',noise:0.03,vol:1}, mil:{start:'squelch',end:'squelch',noise:0.45,vol:1},
+  civ:{start:'chirp',end:'roger',noise:0.25,vol:1}, wave:{start:'beep',end:'double',noise:0,vol:1} }, ch:{} };
+const BROKERS = ['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'];
+const NS = 'chamaldrill/v1/';
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => Math.random().toString(36).slice(2,10);
+const LS = { get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}}, set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}} };
+const hm = t => new Date(t).toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'});
+function toast(m,ms=2600){const t=$('toast');t.textContent=m;t.classList.remove('hide');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.add('hide'),ms)}
+function show(id){['home','dev','ins'].forEach(s=>$(s).classList.toggle('hide',s!==id))}
+const cssDev = d => `var(--${d})`;
+
+let SET = Object.assign({}, SET0, LS.get('cd_set', {}));
+SET.dev = Object.assign({}, SET0.dev, SET.dev||{}); SET.ch = SET.ch||{};
+const CH = k => Object.assign({}, CH0[k]||CH0.rb, SET.ch[k]||{});
+
+// ---------- תקשורת (MQTT, שני שרתים במקביל) ----------
+const Net = {
+  cl:[], seen:new Set(), base:'', on:{}, subs:[], up:0,
+  start(code, subs, onUp){
+    this.stop(); this.base = NS+code+'/'; this.subs = subs;
+    if(!window.mqtt){ toast('ספריית החיבור לא נטענה – בדקו אינטרנט'); return; }
+    BROKERS.forEach((u,i)=>{
+      const c = mqtt.connect(u,{clientId:'cd_'+uid(),clean:true,reconnectPeriod:3000,keepalive:30,connectTimeout:10000});
+      c.on('connect',()=>{ c.subscribe(subs.map(s=>this.base+s),{qos:1}); this.upd(onUp) });
+      c.on('close',()=>this.upd(onUp)); c.on('offline',()=>this.upd(onUp));
+      c.on('message',(topic,buf)=>{ let m; try{m=JSON.parse(buf.toString())}catch(e){return}
+        if(m.mid){ if(this.seen.has(m.mid)) return; this.seen.add(m.mid); if(this.seen.size>800) this.seen=new Set([...this.seen].slice(-400)); }
+        const t = topic.slice(this.base.length); const h = Object.keys(this.on).find(k=>t===k||t.startsWith(k+'/'));
+        if(h) this.on[h](m,t); });
+      this.cl.push(c);
+    });
+  },
+  upd(f){ this.up = this.cl.filter(c=>c.connected).length; f&&f(this.up) },
+  pub(t,m){ m.mid = m.mid||uid(); const s=JSON.stringify(m); this.cl.forEach(c=>{ if(c.connected) c.publish(this.base+t,s,{qos:1}) }); return this.up>0 },
+  stop(){ this.cl.forEach(c=>{try{c.end(true)}catch(e){}}); this.cl=[]; this.up=0 }
+};
+
+// ---------- אודיו: צלילים ודיבור ----------
+let AC=null, MASTER=null;
+function audio(){ if(!AC){ AC=new (window.AudioContext||window.webkitAudioContext)(); MASTER=AC.createGain(); MASTER.connect(AC.destination) } if(AC.state==='suspended') AC.resume(); return AC }
+function tone(f,t0,d,type='sine',g=0.25,f2){ const a=audio(),o=a.createOscillator(),v=a.createGain(); o.type=type; o.frequency.setValueAtTime(f,t0);
+  if(f2) o.frequency.exponentialRampToValueAtTime(f2,t0+d); v.gain.setValueAtTime(0,t0); v.gain.linearRampToValueAtTime(g,t0+0.008);
+  v.gain.setValueAtTime(g,t0+d-0.02); v.gain.linearRampToValueAtTime(0,t0+d); o.connect(v); v.connect(MASTER); o.start(t0); o.stop(t0+d+0.02) }
+let NB=null;
+function noiseBuf(){ if(NB) return NB; const a=audio(); NB=a.createBuffer(1,a.sampleRate*2,a.sampleRate); const d=NB.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1; return NB }
+function burst(t0,d,g=0.3,fc=2200){ const a=audio(),s=a.createBufferSource(),bp=a.createBiquadFilter(),v=a.createGain(); s.buffer=noiseBuf(); bp.type='bandpass'; bp.frequency.value=fc; bp.Q.value=0.6;
+  v.gain.setValueAtTime(g,t0); v.gain.exponentialRampToValueAtTime(0.001,t0+d); s.connect(bp); bp.connect(v); v.connect(MASTER); s.start(t0); s.stop(t0+d+0.05) }
+// מחזיר את משך הצליל בשניות
+function playFx(name){ const a=audio(), t=a.currentTime+0.03;
+  switch(name){
+    case 'squelch': burst(t,0.28,0.35); return 0.32;
+    case 'chirp': tone(700,t,0.13,'sine',0.25,1600); return 0.16;
+    case 'beep': tone(1200,t,0.11,'sine',0.25); return 0.14;
+    case 'double': tone(1000,t,0.07,'sine',0.25); tone(1400,t+0.11,0.07,'sine',0.25); return 0.21;
+    case 'roger': tone(1500,t,0.06,'square',0.12); tone(1050,t+0.07,0.09,'square',0.12); return 0.18;
+    case 'down': tone(1500,t,0.15,'sine',0.25,650); return 0.18;
+    case 'busy': for(let i=0;i<3;i++) tone(425,t+i*0.5,0.25,'sine',0.25); return 1.5;
+    default: return 0 }
+}
+const RING = { // [תבנית, מחזור בשניות]
+  classic:[t=>{for(let i=0;i<20;i++) tone(i%2?1250:1000,t+i*0.05,0.05,'square',0.09); for(let i=0;i<20;i++) tone(i%2?1250:1000,t+1.4+i*0.05,0.05,'square',0.09)},4],
+  digital:[t=>{[880,1175,1480,1175,880,1175,1480,1760].forEach((f,i)=>tone(f,t+i*0.12,0.1,'sine',0.25))},2.4],
+  old:[t=>{tone(440,t,1.8,'sine',0.18); tone(480,t,1.8,'sine',0.18)},4],
+  soft:[t=>{[523,659,784,1047,784,659].forEach((f,i)=>tone(f,t+i*0.16,0.3,'triangle',0.28))},2.6]
+};
+function ringLoop(name){ const r=RING[name]||RING.classic; const go=()=>r[0](audio().currentTime+0.05); go(); const h=setInterval(go,r[1]*1000);
+  if(navigator.vibrate) navigator.vibrate([600,400,600,400,600]); return ()=>{clearInterval(h); navigator.vibrate&&navigator.vibrate(0)} }
+// רחש רקע של קשר בזמן ההקראה
+function noiseBed(level){ if(!level) return ()=>{}; const a=audio(),s=a.createBufferSource(),bp=a.createBiquadFilter(),v=a.createGain(); s.buffer=noiseBuf(); s.loop=true;
+  bp.type='bandpass'; bp.frequency.value=1800; bp.Q.value=0.7; v.gain.value=level*0.14; s.connect(bp); bp.connect(v); v.connect(MASTER); s.start();
+  return ()=>{ try{ v.gain.setTargetAtTime(0,a.currentTime,0.05); s.stop(a.currentTime+0.3) }catch(e){} } }
+let VOICES=[];
+function loadVoices(){ try{ VOICES=speechSynthesis.getVoices().filter(v=>/^(he|iw)/i.test(v.lang)) }catch(e){} }
+if('speechSynthesis' in window){ loadVoices(); speechSynthesis.onvoiceschanged=loadVoices }
+function pickVoice(g){ if(!VOICES.length) return null; const F=/female|woman|hila|carmit|נקבה|אישה/i;
+  if(g==='f') return VOICES.find(v=>F.test(v.name))||VOICES[VOICES.length-1];
+  return VOICES.find(v=>!F.test(v.name)&&/male|asaf|avri|גבר/i.test(v.name))||VOICES[0] }
+const wait = ms => new Promise(r=>setTimeout(r,ms));
+async function speak(text,v){ if(!('speechSynthesis' in window)) return; speechSynthesis.cancel();
+  const parts = String(text).split(/(?<=[.!?…])\s+/).filter(s=>s.trim());
+  for(const s of parts){ if(SPK.stop) return;
+    await new Promise(res=>{ const u=new SpeechSynthesisUtterance(s); u.lang='he-IL'; const vo=pickVoice(v.g); if(vo) u.voice=vo;
+      u.pitch=Math.max(0.1,Math.min(2,v.p||1)); u.rate=Math.max(0.5,Math.min(1.6,v.r||1)); u.volume=1;
+      let done=false; const fin=()=>{if(!done){done=true;res()}}; u.onend=fin; u.onerror=fin;
+      setTimeout(fin, 2500 + s.length*160/(u.rate)); speechSynthesis.speak(u) }); }
+}
+const SPK={stop:false};
+
+// ================= מכשיר =================
+let D = { dev:null, code:'', q:[], busy:false, ring:null, call:null, tr:false, ptt:false };
+let pick = 'civ';
+function drawDevPick(){ $('devPick').innerHTML = DK.map(k=>`<button class="dv ${k===pick?'on':''}" data-d="${k}" style="color:${cssDev(k)}">${DEV[k].n}</button>`).join('') }
+$('devPick').addEventListener('click',e=>{const b=e.target.closest('[data-d]'); if(b){pick=b.dataset.d; drawDevPick()}});
+$('goDev').addEventListener('click',()=>{ const c=$('joinCode').value.trim(); if(!/^\d{5}$/.test(c)) return toast('קוד בן 5 ספרות'); joinDev(c,pick) });
+
+async function joinDev(code,dev){
+  audio(); SPK.stop=false;
+  // שחרור הדיבור בדפדפן (חייב לחיצה של המשתמש)
+  try{ const u=new SpeechSynthesisUtterance(' '); u.volume=0; speechSynthesis.speak(u) }catch(e){}
+  D = Object.assign(D,{dev,code,q:[],busy:false}); LS.set('cd_dev',{code,dev});
+  show('dev'); $('dev').style.setProperty('--c',cssDev(dev)); $('devName').textContent=DEV[dev].n; $('devCode').textContent=code;
+  const isPh = dev==='phone'; $('radioUI').classList.toggle('hide',isPh); $('phoneUI').classList.toggle('hide',!isPh);
+  phState('idle'); radioState('idle');
+  Net.on = { ['inj/'+dev]:m=>{ D.q.push(m); pump() }, ['ctl/'+dev]:m=>ctl(m) };
+  Net.start(code,['inj/'+dev,'ctl/'+dev],n=>{ $('devConn').classList.toggle('ok',n>0); if(n>0) hb() });
+  clearInterval(D.hbh); D.hbh=setInterval(hb,5000);
+  try{ D.wl = await navigator.wakeLock?.request('screen') }catch(e){}
+  setTimeout(()=>{ loadVoices(); if('speechSynthesis' in window && !VOICES.length) toast('לא נמצא קול עברי במכשיר. התקינו "Google Text-to-Speech" ועברית בהגדרות.',6000) },1500);
+}
+function hb(){ Net.pub('hb/'+D.dev,{dev:D.dev,s:D.state||'idle',t:Date.now(),mid:uid()}) }
+function st(id,s){ Net.pub('st',{id,dev:D.dev,s}); hb() }
+function ctl(m){ if(m.cmd==='stop'){ SPK.stop=true; speechSynthesis.cancel(); D.q=[]; if(D.ring){D.ring();D.ring=null} if(D.call) endCall(false); radioState('idle'); D.busy=false; setTimeout(()=>SPK.stop=false,300) }
+  if(m.cmd==='test') test() }
+async function test(){ if(D.dev==='phone'){ const s=ringLoop(SET.dev.phone.ring); await wait(2200); s() } else { await wait(playFx(SET.dev[D.dev]?.start||'beep')*1000) }
+  await speak('בדיקה, בדיקה. שומעים אותי?',{g:'m',p:1,r:1}) }
+
+async function pump(){
+  if(D.busy) { // בשיחה פעילה: הזרמת המשך לאותה שיחה מוקראת מיד
+    const i = D.q.findIndex(m=>D.call && D.call.answered && m.fu && m.pid===D.call.pid);
+    if(i>=0 && !D.call.speaking){ const m=D.q.splice(i,1)[0]; inCallSay(m) } return }
+  const m = D.q.shift(); if(!m) return; D.busy=true;
+  if(D.dev==='phone') await incoming(m); else await radioRx(m);
+}
+// ---- קשר ----
+function radioState(s,txt){ const L=$('led'),P=$('ptt'); L.className='led'+(s==='rx'?' rx':s==='tx'?' tx':'');
+  $('rstat').textContent = s==='rx'?(txt||'קליטה'):s==='tx'?'משדר…':'האזנה'; P.disabled = s==='rx'; D.state = s==='rx'?'rx':s==='tx'?'tx':'idle' }
+async function radioRx(m){
+  const s = m.snd||SET.dev[D.dev]||{}; MASTER.gain.value = s.vol??1;
+  if(D.ptt){ pttUp() } radioState('rx', m.who||''); st(m.id,'playing');
+  $('trR').textContent = m.text;
+  await wait(playFx(s.start)*1000+60);
+  const stopN = noiseBed(s.noise); await speak(m.text,m.v); stopN();
+  await wait(playFx(s.end)*1000+80);
+  radioState('idle'); st(m.id,'done'); D.busy=false; pump();
+}
+function pttDown(e){ e.preventDefault(); if($('ptt').disabled) return; D.ptt=true; $('ptt').classList.add('down'); radioState('tx');
+  try{ $('ptt').setPointerCapture(e.pointerId) }catch(_){} navigator.vibrate&&navigator.vibrate(30); Net.pub('ptt',{dev:D.dev,on:1}) }
+function pttUp(){ if(!D.ptt) return; D.ptt=false; $('ptt').classList.remove('down'); radioState('idle'); Net.pub('ptt',{dev:D.dev,on:0}); hb() }
+$('ptt').addEventListener('pointerdown',pttDown);
+['pointerup','pointercancel','lostpointercapture'].forEach(ev=>$('ptt').addEventListener(ev,pttUp));
+$('ptt').addEventListener('contextmenu',e=>e.preventDefault());
+// ---- טלפון ----
+function phState(s){ ['idle','ring','call'].forEach(k=>$('ph'+k[0].toUpperCase()+k.slice(1)).classList.toggle('hide',k!==s)) }
+setInterval(()=>{ $('clock').textContent=new Date().toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'});
+  if(D.call&&D.call.answered){ const s=Math.floor((Date.now()-D.call.t0)/1000); $('callT').textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0') } },1000);
+function incoming(m){ return new Promise(res=>{
+  const s=m.snd||SET.dev.phone; MASTER.gain.value=s.vol??1;
+  D.call={pid:m.pid,m,answered:false,res}; $('callerR').textContent=$('callerC').textContent=m.who||'מספר לא מזוהה';
+  phState('ring'); D.state='ring'; st(m.id,'ringing'); D.ring=ringLoop(s.ring);
+  D.call.to=setTimeout(()=>{ if(D.call&&!D.call.answered){ D.ring&&D.ring(); D.ring=null; st(m.id,'missed'); endCall(true) } },40000);
+}) }
+$('ansBtn').addEventListener('click',async()=>{ const c=D.call; if(!c||c.answered) return; clearTimeout(c.to); D.ring&&D.ring(); D.ring=null;
+  c.answered=true; c.t0=Date.now(); phState('call'); D.state='call'; st(c.m.id,'answered'); await wait(600); inCallSay(c.m) });
+$('decBtn').addEventListener('click',()=>{ const c=D.call; if(!c) return; clearTimeout(c.to); D.ring&&D.ring(); D.ring=null; st(c.m.id,'declined'); endCall(true) });
+$('hangBtn').addEventListener('click',()=>{ SPK.stop=true; speechSynthesis.cancel(); setTimeout(()=>SPK.stop=false,200); if(D.call) st(D.call.m.id,'hungup'); endCall(true) });
+async function inCallSay(m){ const c=D.call; if(!c) return; c.speaking=true; $('trP').textContent=m.text; if(m.id!==c.m.id) st(m.id,'playing');
+  const stopN=noiseBed((m.snd||SET.dev.phone).noise); await speak(m.text,m.v); stopN(); st(m.id,'done'); if(!D.call) return; c.speaking=false;
+  if(m.hang){ await wait(playFx('busy')*1000); st(m.id,'cut'); endCall(true); return } pump() }
+function endCall(){ const c=D.call; D.call=null; phState('idle'); D.state='idle'; hb(); D.busy=false; if(c&&c.res) c.res(); setTimeout(pump,800) }
+// ---- כפתורי מכשיר ----
+$('testBtn').addEventListener('click',test);
+$('trBtn').addEventListener('click',()=>{ D.tr=!D.tr; $('trBtn').textContent='תמליל: '+(D.tr?'פעיל':'כבוי'); $('trR').classList.toggle('hide',!D.tr); $('trP').classList.toggle('hide',!D.tr) });
+$('leaveBtn').addEventListener('click',()=>{ Net.stop(); clearInterval(D.hbh); LS.set('cd_dev',null); try{D.wl&&D.wl.release()}catch(e){} location.href=location.pathname });
+
+// ================= מדריך =================
+let I = { code:'', ex:null, st:{}, hb:{}, ptt:{}, tab:'pick' };
+let USER = LS.get('cd_ex',[]);           // תרגילים שהועלו
+let OVR  = LS.get('cd_ovr',{});          // שינויים בתרגילים המובנים
+let RES  = LS.get('cd_res',{});          // סימוני הישגים
+const allEx = () => [...BUILTIN, ...USER];
+const getEx = id => allEx().find(e=>e.id===id);
+function exData(id){ const e=JSON.parse(JSON.stringify(getEx(id))); const o=OVR[id]||{};
+  Object.keys(o).forEach(k=>{ const [i,f]=k.split(':'); const tgt = i==='o'?e.open:e.inj[+i]; if(!tgt) return; if(f==null) Object.assign(tgt,o[k]); else { tgt.fu=tgt.fu||[]; if(tgt.fu[+f]) Object.assign(tgt.fu[+f],o[k]) } }); return e }
+function setOvr(key,patch){ const id=I.ex; const isUser=USER.find(e=>e.id===id);
+  if(isUser){ const [i,f]=key.split(':'); const t=i==='o'?isUser.open:isUser.inj[+i]; Object.assign(f==null?t:t.fu[+f],patch); LS.set('cd_ex',USER) }
+  else { OVR[id]=OVR[id]||{}; OVR[id][key]=Object.assign(OVR[id][key]||{},patch); LS.set('cd_ovr',OVR) } }
+
+function startIns(){
+  I.code = LS.get('cd_code',null) || String(Math.floor(10000+Math.random()*89999)); LS.set('cd_code',I.code);
+  show('ins'); $('insCode').textContent=$('codeAgain').textContent=I.code;
+  Net.on = { hb:(m)=>{ I.hb[m.dev]={t:Date.now(),s:m.s}; chips() }, st:(m)=>{ (I.st[m.id]=I.st[m.id]||{log:[]}).log.push([m.s,Date.now()]); I.hb[m.dev]={t:Date.now(),s:m.s==='ringing'?'ring':m.s==='answered'||m.s==='playing'&&m.dev==='phone'?'call':m.s==='playing'?'rx':'idle'}; chips(); stLine(m.id) },
+    ptt:(m)=>{ I.ptt[m.dev]=!!m.on; chips() } };
+  Net.start(I.code,['hb/+','st','ptt'],n=>$('insConn').classList.toggle('ok',n>0));
+  clearInterval(I.ch); I.ch=setInterval(chips,3000);
+  chips(); drawList(); drawLinks(); drawSet(); gen(); if(I.ex) drawRun();
+}
+const PIN_H='742c6bc2bc5551e5ef3cf811920c3528eed7d2a185bb35b2be604e84f23a0553', PIN_S='chamal-hazramot-v1:';
+async function sha(t){ const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)); return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('') }
+$('goIns').addEventListener('click',()=>{ audio(); if(LS.get('cd_pin',null)===PIN_H) return startIns(); $('pinIn').value=''; $('pinBox').classList.remove('hide'); $('pinIn').focus() });
+$('pinCancel').addEventListener('click',()=>$('pinBox').classList.add('hide'));
+async function pinTry(){ const ok = (await sha(PIN_S+$('pinIn').value.trim()))===PIN_H;
+  if(!ok){ $('pinIn').value=''; return toast('קוד שגוי') }
+  LS.set('cd_pin',$('pinRem').checked?PIN_H:null); $('pinBox').classList.add('hide'); startIns() }
+$('pinGo').addEventListener('click',pinTry);
+$('pinIn').addEventListener('keydown',e=>{ if(e.key==='Enter') pinTry() });
+$('newCode').addEventListener('click',()=>{ LS.set('cd_code',null); I.hb={}; startIns(); toast('נוצר קוד חדש – יש לחבר את המכשירים מחדש') });
+$('exitIns').addEventListener('click',()=>{ Net.stop(); LS.set('cd_pin',null); location.href=location.pathname });
+$('tabs').addEventListener('click',e=>{ const b=e.target.closest('[data-t]'); if(!b) return; tab(b.dataset.t) });
+function tab(t){ I.tab=t; [...$('tabs').children].forEach(b=>b.classList.toggle('on',b.dataset.t===t)); ['pick','run','links','set'].forEach(k=>$('t-'+k).classList.toggle('hide',k!==t)); window.scrollTo(0,0) }
+const online = d => I.hb[d] && Date.now()-I.hb[d].t < 13000;
+function chips(){ $('chips').innerHTML = DK.map(d=>{ const on=online(d), s=I.ptt[d]?'tx':(I.hb[d]?.s||'idle');
+  const lbl = !on?'לא מחובר':s==='tx'?'משדר':s==='rx'?'מקבל הזרמה':s==='ring'?'מצלצל':s==='call'?'בשיחה':'מחובר';
+  return `<div class="chip ${on?'':'off'} ${s==='tx'?'tx':''} ${s==='rx'||s==='call'||s==='ring'?'rx':''}" style="--c:${cssDev(d)}"><b>${DEV[d].n}</b>${lbl}</div>` }).join('') }
+
+// ---- רשימת תרגילים ----
+function drawList(){ $('exList').innerHTML = allEx().map(e=>`<button data-x="${esc(e.id)}">${esc(e.title)}<small>${e.inj.length} הזרמות${e.id.startsWith('u')?' · הועלה':''}</small></button>`).join('') }
+$('exList').addEventListener('click',e=>{ const b=e.target.closest('[data-x]'); if(!b) return; I.ex=b.dataset.x; I.st={}; drawRun(); tab('run') });
+function gen(){ $('gen').innerHTML = `<p class="mu">תפקידים:</p><p>${GENERAL.roles.map(esc).join(' · ')}</p><p class="mu">להדפיס לפני התרגול:</p><p>${GENERAL.prints.map(esc).join(' · ')}</p>${GENERAL.notes.map(n=>`<p>${esc(n)}</p>`).join('')}` }
+
+// ---- הזרמות ----
+function devOf(key,item,parentDev){ if(item.dev) return item.dev; if(parentDev && item.ch===undefined) return parentDev; return CH(item.ch).d }
+function drawRun(){
+  const e=exData(I.ex); const R=RES[I.ex]||{};
+  const ok=Object.values(R).filter(v=>v===1).length, bad=Object.values(R).filter(v=>v===-1).length;
+  const chOpts = sel => Object.keys(CH0).map(k=>`<option value="${k}" ${k===sel?'selected':''}>${esc(CH(k).n)}</option>`).join('');
+  const devOpts = sel => DK.map(k=>`<option value="${k}" ${k===sel?'selected':''}>${DEV[k].n}</option>`).join('');
+  const fuHtml = (key,arr,pdev,pch) => (arr||[]).map((f,j)=>{ const d=f.dev||(f.ch===pch?pdev:CH(f.ch).d);
+    return `<div class="fu" style="--c:${cssDev(d)}"><button data-send="${key}:${j}">הזרם: ${esc(f.l)} <span class="mu">(${esc(CH(f.ch).n)})</span></button><select data-fudev="${key}:${j}">${devOpts(d)}</select></div><div class="st" id="st-${I.ex}:${key}:${j}"></div>` }).join('');
+  const op=e.open, opd=op.fu&&op.fu[0]?(op.fu[0].dev||CH(op.fu[0].ch).d):'mil';
+  let h = `<div class="row" style="justify-content:space-between;margin-top:8px"><h2 style="font-size:22px">${esc(e.title)}</h2>
+    <div class="row"><span class="score">✓ ${ok} · ✗ ${bad}</span><button class="small" id="resetRun">איפוס</button></div></div>
+    <div class="card op"><h3>תמונת מצב פתיחה</h3><p style="margin:0">${esc(op.t)}</p>
+    <div class="ach"><div class="lab">הישג נדרש</div>${esc(op.a||'')}${achBtns('o',R)}</div>${fuHtml('o',op.fu,opd,op.fu&&op.fu[0]?.ch)}</div>
+    <div class="card"><h3 style="font-size:17px">הזרמה חופשית</h3>
+      <textarea id="frT" rows="2" placeholder="מה להקריא? לדוגמה: חמ&quot;ל, כאן צחי. מצב תושבים: 7 אחוז דיווחו."></textarea>
+      <div class="row" style="margin-top:6px;display:grid;grid-template-columns:1fr 1fr;gap:6px"><select id="frC">${chOpts('cx')}</select><select id="frD">${devOpts('phone')}</select></div>
+      <div class="row" style="margin-top:6px;display:grid;grid-template-columns:1fr auto auto;gap:6px">
+        <input id="frW" placeholder="שם המתקשר (לטלפון)"><input id="frP" type="number" inputmode="numeric" placeholder="%" style="width:70px"><button class="small" id="frRes">מצב תושבים</button></div>
+      <button class="send" id="frGo" style="--c:var(--ink)">הזרם</button><div class="st" id="st-free"></div></div>`;
+  e.inj.forEach((x,i)=>{ const d=x.dev||CH(x.ch).d; const k=String(i);
+    h += `<div class="card inj" id="c-${i}" style="--c:${cssDev(d)}">
+      <div class="hd"><div><span class="num">${i+1}</span><b>${esc(x.s||CH(x.ch).n)}</b>${x.who?` <span class="mu">· ${esc(x.who)}</span>`:''}</div>
+      <select data-ch="${k}" style="width:auto;font-size:13px;padding:6px">${chOpts(x.ch)}</select></div>
+      <div class="seg">${DK.map(dd=>`<button data-dev="${k}" data-v="${dd}" class="${dd===d?'on':''}">${DEV[dd].n}</button>`).join('')}</div>
+      <textarea data-t="${k}" rows="3">${esc(x.t)}</textarea>
+      <button class="send" data-send="${k}">הזרם ל${DEV[d].n}</button>
+      <div class="st" id="st-${I.ex}:${i}:m"></div>
+      ${x.note?`<div class="note">${esc(x.note)}</div>`:''}
+      ${fuHtml(k,x.fu,d,x.ch)}
+      <div class="ach"><div class="lab">הישג נדרש</div>${esc(x.a||'')}${achBtns(k,R)}</div>
+      <div class="row" style="margin-top:8px"><button class="small" data-stop="${d}">עצור את ה${DEV[d].n}</button></div></div>` });
+  h += `<p class="mu" style="text-align:center;margin:30px 0">סוף תרגיל</p>`;
+  $('t-run').innerHTML = h; Object.keys(I.st).forEach(stLine);
+}
+function achBtns(k,R){ const v=R[k]||0; return `<div class="row" style="margin-top:6px"><button class="y ${v===1?'on':''}" data-ach="${k}" data-v="1">✓ בוצע</button><button class="n ${v===-1?'on':''}" data-ach="${k}" data-v="-1">✗ לא בוצע</button></div>` }
+const STN = {ringing:'מצלצל',answered:'נענה',playing:'מוקרא',done:'הוקרא',missed:'לא נענה',declined:'נדחה',hungup:'נותק ע"י החניך',cut:'השיחה נותקה'};
+function stLine(id){ const el=$('st-'+id); if(!el) return; const s=I.st[id]; if(!s) return; el.innerHTML = s.log.map(([a,t])=>`<b>${esc(STN[a]||a)}</b> ${hm(t)}`).join(' · ') }
+function send(key){
+  const e=exData(I.ex); const [i,f]=key.split(':'); const base = i==='o'?e.open:e.inj[+i];
+  const pdev = i==='o'?null:(base.dev||CH(base.ch).d);
+  let item, dev, sid;
+  if(f!=null){ item=base.fu[+f]; dev=item.dev||(item.ch===base.ch&&pdev?pdev:CH(item.ch).d); sid=`${I.ex}:${i}:${f}` }
+  else { item=base; dev=pdev; sid=`${I.ex}:${i}:m` }
+  const c=CH(item.ch);
+  const msg = { id:sid, pid:`${I.ex}:${i}`, fu:f!=null, dev, text:item.t, who:item.who||(f!=null&&item.ch!==base.ch?c.n:base.who)||c.n, v:{g:c.g,p:c.p,r:c.r}, snd:SET.dev[dev], hang:!!item.hang };
+  out(msg, sid);
+}
+function out(msg,sid){ if(!online(msg.dev)) toast(`שימו לב: ה${DEV[msg.dev].n} לא מחובר`);
+  const ok = Net.pub('inj/'+msg.dev,msg); I.st[sid]={log:[[ok?'נשלח':'אין חיבור לשרת',Date.now()]]}; stLine(sid) }
+$('t-run').addEventListener('click',e=>{ const t=e.target.closest('button'); if(!t) return;
+  if(t.dataset.send){ send(t.dataset.send); return }
+  if(t.dataset.dev){ setOvr(t.dataset.dev,{dev:t.dataset.v}); drawRun(); return }
+  if(t.dataset.ach){ const R=RES[I.ex]=RES[I.ex]||{}; const v=+t.dataset.v; R[t.dataset.ach]=R[t.dataset.ach]===v?0:v; LS.set('cd_res',RES); drawRun(); return }
+  if(t.dataset.stop){ Net.pub('ctl/'+t.dataset.stop,{cmd:'stop'}); toast('נשלחה עצירה'); return }
+  if(t.id==='resetRun'){ RES[I.ex]={}; LS.set('cd_res',RES); I.st={}; drawRun(); return }
+  if(t.id==='frRes'){ const p=$('frP').value; if(!p) return toast('הקלידו אחוז'); $('frT').value=`חמ"ל, כאן צחי. עדכון מצב תושבים: ${p} אחוז מהתושבים דיווחו.`; $('frC').value='cx'; return }
+  if(t.id==='frGo'){ const txt=$('frT').value.trim(); if(!txt) return toast('אין טקסט'); const c=CH($('frC').value), dev=$('frD').value;
+    out({ id:'free', pid:'free', fu:false, dev, text:txt, who:$('frW').value.trim()||c.n, v:{g:c.g,p:c.p,r:c.r}, snd:SET.dev[dev] }, 'free') }
+});
+$('t-run').addEventListener('change',e=>{ const t=e.target;
+  if(t.dataset.t!=null){ setOvr(t.dataset.t,{t:t.value}); toast('הטקסט נשמר',1200) }
+  if(t.dataset.ch){ setOvr(t.dataset.ch,{ch:t.value}); drawRun() }
+  if(t.dataset.fudev){ setOvr(t.dataset.fudev,{dev:t.value}); drawRun() }
+});
+
+// ---- חיבור מכשירים ----
+function drawLinks(){ const u=location.origin+location.pathname;
+  $('linkRows').innerHTML = DK.map(d=>{ const l=`${u}?c=${I.code}&d=${d}`; return `<div class="card" style="border-inline-start:6px solid ${cssDev(d)};margin:8px 0">
+    <b>${DEV[d].n}</b><div class="mu" style="direction:ltr;text-align:left;overflow-wrap:anywhere;font-size:13px">${esc(l)}</div>
+    <div class="row"><button class="small" data-cp="${esc(l)}">העתק קישור</button><button class="small" data-sh="${esc(l)}" data-n="${DEV[d].n}">שיתוף</button><button class="small" data-tst="${d}">בדיקת קול במכשיר</button></div></div>` }).join('') }
+$('linkRows').addEventListener('click',async e=>{ const b=e.target.closest('button'); if(!b) return;
+  if(b.dataset.cp){ try{ await navigator.clipboard.writeText(b.dataset.cp); toast('הקישור הועתק') }catch(_){ toast('לא ניתן להעתיק – סמנו את הקישור ידנית') } }
+  if(b.dataset.sh){ if(navigator.share){ try{ await navigator.share({title:'הזרמות חמ"ל – '+b.dataset.n,text:`מכשיר ${b.dataset.n} לתרגול. קוד ${I.code}`,url:b.dataset.sh}) }catch(_){} } else toast('שיתוף לא נתמך – השתמשו בהעתקה') }
+  if(b.dataset.tst){ Net.pub('ctl/'+b.dataset.tst,{cmd:'test'}); toast('נשלחה בדיקה') } });
+
+// ---- הגדרות (מנהל) ----
+function drawSet(){
+  const sel=(grp,val,attr)=>`<select ${attr}>${Object.entries(SND[grp]).map(([k,n])=>`<option value="${k}" ${k===val?'selected':''}>${n}</option>`).join('')}</select>`;
+  let h = `<div class="card"><h3>צלילים לכל מכשיר</h3><p class="mu">הצליל נשלח עם כל הזרמה, כך שאין צורך להגדיר כלום על המכשירים עצמם.</p>`;
+  DK.forEach(d=>{ const s=SET.dev[d]; h+=`<div style="border-inline-start:4px solid ${cssDev(d)};padding-inline-start:10px;margin:14px 0"><b>${DEV[d].n}</b>`;
+    if(d==='phone') h+=`<div class="setrow"><label>צלצול</label><div class="row" style="flex-wrap:nowrap">${sel('ring',s.ring,`data-s="${d}.ring"`)}<button class="small" data-pv="ring:${s.ring}">השמע</button></div></div>`;
+    else h+=`<div class="setrow"><label>פתיחת שידור</label><div class="row" style="flex-wrap:nowrap">${sel('start',s.start,`data-s="${d}.start"`)}<button class="small" data-pv="fx:${s.start}">השמע</button></div></div>
+      <div class="setrow"><label>סגירת שידור</label><div class="row" style="flex-wrap:nowrap">${sel('end',s.end,`data-s="${d}.end"`)}<button class="small" data-pv="fx:${s.end}">השמע</button></div></div>`;
+    h+=`<div class="setrow"><label>רחש רקע</label><input type="range" min="0" max="1" step="0.05" value="${s.noise}" data-s="${d}.noise"></div>
+      <div class="setrow"><label>עוצמה</label><input type="range" min="0.2" max="1" step="0.05" value="${s.vol}" data-s="${d}.vol"></div></div>` });
+  h+=`</div><div class="card"><h3>דמויות וקולות</h3><p class="mu">גובה ומהירות הקול של כל דמות, והמכשיר שאליו היא מוזרמת כברירת מחדל. הבדיקה מושמעת בטלפון שלך.</p>`;
+  Object.keys(CH0).forEach(k=>{ const c=CH(k); h+=`<div style="padding:10px 0;border-top:1px solid var(--ln)"><div class="row" style="justify-content:space-between"><b>${esc(c.n)}</b><button class="small" data-say="${k}">בדיקה</button></div>
+    <div class="setrow"><label>קול</label><select data-c="${k}.g"><option value="m" ${c.g==='m'?'selected':''}>גבר</option><option value="f" ${c.g==='f'?'selected':''}>אישה</option></select></div>
+    <div class="setrow"><label>גובה</label><input type="range" min="0.4" max="1.8" step="0.05" value="${c.p}" data-c="${k}.p"></div>
+    <div class="setrow"><label>מהירות</label><input type="range" min="0.6" max="1.5" step="0.05" value="${c.r}" data-c="${k}.r"></div>
+    <div class="setrow"><label>מכשיר</label><select data-c="${k}.d">${DK.map(d=>`<option value="${d}" ${c.d===d?'selected':''}>${DEV[d].n}</option>`).join('')}</select></div></div>` });
+  h+=`<button class="small" id="resetSet" style="margin-top:10px">החזרת ברירות מחדל</button></div>`;
+  $('t-set').innerHTML=h;
+}
+$('t-set').addEventListener('change',e=>{ const t=e.target; const val=t.type==='range'?+t.value:t.value;
+  if(t.dataset.s){ const [d,k]=t.dataset.s.split('.'); SET.dev[d][k]=val }
+  if(t.dataset.c){ const [c,k]=t.dataset.c.split('.'); SET.ch[c]=Object.assign(SET.ch[c]||{},{[k]:val}) }
+  LS.set('cd_set',SET); drawSet(); if(I.ex) drawRun() });
+$('t-set').addEventListener('click',async e=>{ const b=e.target.closest('button'); if(!b) return;
+  if(b.dataset.pv){ const [k,n]=b.dataset.pv.split(':'); if(k==='ring'){ const s=ringLoop(n); setTimeout(s,3000) } else playFx(n) }
+  if(b.dataset.say){ const c=CH(b.dataset.say); SPK.stop=false; speak(`חמ"ל, כאן ${c.n}. בדיקת קול.`,c) }
+  if(b.id==='resetSet'){ SET=JSON.parse(JSON.stringify(SET0)); LS.set('cd_set',SET); drawSet(); toast('הוחזר') } });
+
+// ---- העלאת תרגילים ----
+function guessCh(s){ const R=[[/צח"?י|צחי/,'cx'],[/מועצה|מוקד/,'mk'],[/הגמ"?ר/,'hg'],[/תצפית/,'tz'],[/ש\.ג|ש"ג|מש"ג|שער/,'sg'],[/גננת|גן ילדים/,'gn'],[/פלוגה|צבא|מ"פ|חטיבה/,'pl'],[/רבש"?ץ/,'rb'],[/כוח|כח/,'kv'],[/תושבת|מתקשרת|מדברת/,'tf'],[/תושב|משפחת|מתקשר/,'tm']];
+  for(const [r,c] of R) if(r.test(s)) return c; return 'rb' }
+const clean = s => s.replace(/ש\.ג/g,'ש"ג').replace(/תמנ"?צ/g,'תמונת מצב').replace(/^["“”]+|["“”]+$/g,'').replace(/\s+/g,' ').trim();
+function parseText(txt){
+  const lines = txt.split(/\r?\n/).map(l=>l.trim()).filter(Boolean); const out=[]; let ex=null, cur=null;
+  for(const l of lines){
+    if(/^תרגיל\s*\d+/.test(l)){ ex={id:'u'+uid(),title:l.replace(/[.:]\s*$/,''),open:{t:'',a:''},inj:[]}; out.push(ex); cur=null; continue }
+    if(!ex){ continue }
+    if(/^סוף תרגיל/.test(l)){ cur=null; continue }
+    let m;
+    if((m=l.match(/^תמנ"?צ פתיחה\s*:?\s*(.*)$/))){ const [t,a]=m[1].split(/הישג(?:ים)? נ[י]?דרש(?:ים)?:?/); ex.open.t=t.trim(); if(a) ex.open.a=a.trim(); cur=ex.open; continue }
+    if((m=l.match(/^הזרמה\s*:?\s*\d*\s*:?\s*(.*)$/))){ const raw=m[1]; cur={s:'',ch:guessCh(raw.slice(0,60)),t:clean(raw.replace(/^(דיווח|דיווחים)\s+(מ|על)?/,'')),a:''}; cur.s=CH0[cur.ch].n; ex.inj.push(cur); continue }
+    if((m=l.match(/^הישג(?:ים)? נ[י]?דרש(?:ים)?\s*:?\s*(.*)$/))){ if(cur) cur.a=(cur.a?cur.a+' ':'')+m[1]; continue }
+    if(/^אם\s/.test(l) && cur){ const w=l.split(/\s+/); const lab=w.slice(0,3).join(' '); cur.fu=cur.fu||[]; cur.fu.push({l:lab,ch:/רבש"?ץ/.test(lab)?'rb':cur.ch||'rb',t:clean(w.slice(3).join(' '))}); continue }
+    if(cur){ if(cur.a) cur.note=(cur.note?cur.note+' ':'')+l; else cur.t=clean(cur.t+' '+l) }
+  }
+  return out.filter(e=>e.inj.length);
+}
+function addParsed(list){ if(!list.length) return toast('לא זוהו תרגילים. כל תרגיל צריך להתחיל ב"תרגיל 1" וכל הזרמה ב"הזרמה 1:"',5000);
+  USER.push(...list); LS.set('cd_ex',USER); drawList(); toast(`נוספו ${list.length} תרגילים – כדאי לעבור על הטקסטים ועל המכשירים`,4000) }
+$('upFile').addEventListener('change',async e=>{ const f=e.target.files[0]; e.target.value=''; if(!f) return;
+  try{
+    if(/\.json$/i.test(f.name)){ const j=JSON.parse(await f.text()); const arr=(Array.isArray(j)?j:j.exercises||[]).map(x=>Object.assign(x,{id:'u'+uid()})); addParsed(arr); return }
+    if(/\.txt$/i.test(f.name)){ addParsed(parseText(await f.text())); return }
+    if(!window.mammoth){ toast('טוען רכיב קריאת Word…'); await new Promise((res,rej)=>{ const s=document.createElement('script'); s.src='mammoth.browser.min.js'; s.onload=res;
+      s.onerror=()=>{ const s2=document.createElement('script'); s2.src='https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js'; s2.onload=res; s2.onerror=rej; document.head.appendChild(s2) }; document.head.appendChild(s) }) }
+    const r = await mammoth.extractRawText({arrayBuffer: await f.arrayBuffer()}); addParsed(parseText(r.value));
+  }catch(err){ toast('שגיאה בקריאת הקובץ') } });
+$('pasteBtn').addEventListener('click',()=>$('pasteBox').classList.toggle('hide'));
+$('pasteGo').addEventListener('click',()=>{ addParsed(parseText($('pasteTxt').value)); $('pasteTxt').value=''; $('pasteBox').classList.add('hide') });
+$('expBtn').addEventListener('click',()=>{ const data={exercises:allEx().map(e=>exData(e.id))}; const b=new Blob([JSON.stringify(data,null,1)],{type:'application/json'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download='chamal-exercises.json'; a.click(); toast('הקובץ ירד – אפשר להעלות אותו אצל מדריך אחר') });
+
+// ---------- הפעלה ----------
+drawDevPick();
+const qp = new URLSearchParams(location.search);
+if(qp.get('c') && DEV[qp.get('d')]){ $('joinCode').value=qp.get('c'); pick=qp.get('d'); drawDevPick(); $('goDev').textContent='התחל – '+DEV[pick].n }
+}
+</script>
+</body>
+</html>
