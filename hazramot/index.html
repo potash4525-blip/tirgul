@@ -411,7 +411,7 @@ async function joinDev(code,dev){
 }
 function hb(){ Net.pub('hb/'+D.dev,{dev:D.dev,s:D.state||'idle',t:Date.now(),mid:uid()}) }
 function st(id,s){ Net.pub('st',{id,dev:D.dev,s}); hb() }
-function ctl(m){ if(m.cmd==='stop'){ SPK.stop=true; speechSynthesis.cancel(); D.q=[]; if(D.ring){D.ring();D.ring=null} if(D.call) endCall(false); radioState('idle'); D.busy=false; setTimeout(()=>SPK.stop=false,300) }
+function ctl(m){ if(m.cmd==='stop'){ SPK.stop=true; speechSynthesis.cancel(); D.q=[]; if(D.ring){D.ring();D.ring=null} if(D.call) endCall(true); radioState('idle'); D.busy=false; setTimeout(()=>SPK.stop=false,300) }
   if(m.cmd==='test') test() }
 async function test(){ if(D.dev==='phone'){ const s=ringLoop(SET.dev.phone.ring); await wait(2200); s() } else { await wait(playFx(SET.dev[D.dev]?.start||'beep')*1000) }
   await speak('בדיקה, בדיקה. שומעים אותי?',{g:'m',p:1,r:1}) }
@@ -621,7 +621,8 @@ function drawRun(){
       ${x.note?`<div class="note">${esc(x.note)}</div>`:''}
       ${fuHtml(k,x.fu,d,x.ch)}
       <div class="ach"><div class="lab">הישג נדרש</div>${esc(x.a||'')}${achBtns(k,R)}</div>
-      <div class="row" style="margin-top:8px"><button class="small" data-stop="${d}">עצור את ה${DEV[d].n}</button></div></div>${selfHtml(i)}` });
+      ${d==='phone'?`<div class="row" style="margin-top:10px;justify-content:space-between"><label class="mu" style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-hang="${k}" ${x.hang?'checked':''} style="width:auto"> ניתוק אוטומטי אחרי ההקראה</label><button class="small" data-hangup="1" style="background:var(--bad)">נתק שיחה</button></div>`
+        :`<div class="row" style="margin-top:8px"><button class="small" data-stop="${d}">עצור את ה${DEV[d].n}</button></div>`}</div>${selfHtml(i)}` });
   h += `<p class="mu" style="text-align:center;margin:30px 0">סוף תרגיל</p>`;
   $('t-run').innerHTML = h; Object.keys(I.st).forEach(stLine);
 }
@@ -642,6 +643,7 @@ function out(msg,sid){ if(!online(msg.dev)) toast(`שימו לב: ה${DEV[msg.de
   const ok = Net.pub('inj/'+msg.dev,msg); I.st[sid]={log:[[ok?'נשלח':'אין חיבור לשרת',Date.now()]]}; stLine(sid) }
 $('t-run').addEventListener('click',e=>{ const t=e.target.closest('button'); if(!t) return;
   if(t.dataset.send){ send(t.dataset.send); return }
+  if(t.dataset.hangup){ if(I.call){ txStop(); Net.pub('cl/phone',{cmd:I.call.st==='in'?'reject':'hang',cid:I.call.cid}); I.ring&&I.ring(); I.ring=null; I.call=null; sheet(false); conDraw() } else Net.pub('ctl/phone',{cmd:'stop'}); toast('השיחה נותקה',1500); return }
   if(t.dataset.fud){ setOvr(t.dataset.fud,{dev:t.dataset.v}); drawRun(); return }
   if(t.dataset.self!=null){ I.selfAt=t.dataset.self; drawRun(); const bx=$('selfBox'); if(bx){ bx.scrollIntoView({block:'center'}); $('sfT').focus() } return }
   if(t.dataset.sfd){ I.sf.dev=t.dataset.sfd; drawRun(); return }
@@ -656,6 +658,7 @@ $('t-run').addEventListener('click',e=>{ const t=e.target.closest('button'); if(
 });
 $('t-run').addEventListener('input',e=>{ const t=e.target; if(t.id==='sfT') I.sf.t=t.value; if(t.id==='sfW') I.sf.who=t.value });
 $('t-run').addEventListener('change',e=>{ const t=e.target;
+  if(t.dataset.hang){ setOvr(t.dataset.hang,{hang:t.checked}); return }
   if(t.id==='sfC'){ I.sf.ch=t.value; I.sf.dev=CH(t.value).d; drawRun(); return }
   if(t.dataset.t!=null){ setOvr(t.dataset.t,{t:t.value}); toast('הטקסט נשמר',1200) }
   if(t.dataset.ch){ setOvr(t.dataset.ch,{ch:t.value}); drawRun() }
