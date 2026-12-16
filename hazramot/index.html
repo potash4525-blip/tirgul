@@ -153,7 +153,11 @@ h1,h2,h3{margin:0;line-height:1.1}
 .ach .row button{min-height:36px;padding:4px 12px;font-size:14px}
 .ach .row button.y.on{background:var(--ok);color:#06200f}.ach .row button.n.on{background:var(--bad)}
 .note{font-size:14px;color:#ffd68a;margin-top:8px}
-.fu{display:grid;grid-template-columns:minmax(0,1fr) 110px;gap:6px;margin-top:6px}
+.fu{margin-top:10px}.fu button{width:100%}
+.seg.mini{margin:4px 0 0}.seg.mini button{min-height:32px;font-size:12px}
+.seglab{font-size:13px;color:var(--mu);margin-top:10px}
+.selfbtn{width:100%;min-height:40px;background:transparent;border:1px dashed var(--ln);color:var(--mu);font-size:14px;margin:2px 0}
+.self{border:2px solid var(--ink)}
 .fu button{text-align:right;font-size:14px;min-height:40px;background:#0b100d;border:1px solid var(--c)}
 .fu select{font-size:14px;padding:6px}
 .st{font-size:13px;color:var(--mu);margin-top:6px;min-height:18px}
@@ -579,28 +583,34 @@ function gen(){ $('gen').innerHTML = `<p class="mu">תפקידים:</p><p>${GENE
 
 // ---- הזרמות ----
 function devOf(key,item,parentDev){ if(item.dev) return item.dev; if(parentDev && item.ch===undefined) return parentDev; return CH(item.ch).d }
+I.sf={t:'',ch:'cx',dev:'phone',who:''}; I.selfAt=null;
+function selfHtml(at){ if(I.selfAt!==String(at)) return `<button class="selfbtn" data-self="${at}">+ הזרמה עצמית</button>`;
+  const f=I.sf, chO=Object.keys(CH0).map(k=>`<option value="${k}" ${k===f.ch?'selected':''}>${esc(CH(k).n)}</option>`).join('');
+  return `<div class="card self" id="selfBox" style="--c:${cssDev(f.dev)}"><div class="row" style="justify-content:space-between"><h3 style="font-size:18px">הזרמה עצמית</h3><button class="small" data-sf="close">סגור</button></div>
+    <textarea id="sfT" rows="3" placeholder="מה להקריא? לדוגמה: חמ&quot;ל, כאן ש&quot;ג. רכב חשוד ליד השער.">${esc(f.t)}</textarea>
+    <div class="row" style="margin-top:6px;display:grid;grid-template-columns:1fr 1fr;gap:6px"><select id="sfC">${chO}</select><input id="sfW" placeholder="שם המתקשר (לא חובה)" value="${esc(f.who)}"></div>
+    <div class="seglab">לאן להזרים:</div>
+    <div class="seg">${DK.map(dd=>`<button data-sfd="${dd}" class="${dd===f.dev?'on':''}">${DEV[dd].n}</button>`).join('')}</div>
+    <div class="row" style="display:grid;grid-template-columns:auto 1fr;gap:6px"><input id="sfP" type="number" inputmode="numeric" placeholder="%" style="width:80px"><button class="small" data-sf="res">מילוי: מצב תושבים</button></div>
+    <button class="send" data-sf="go">הזרם ל${DEV[f.dev].n}</button><div class="st" id="st-free"></div></div>` }
 function drawRun(){
   const e=exData(I.ex); const R=RES[I.ex]||{};
   const ok=Object.values(R).filter(v=>v===1).length, bad=Object.values(R).filter(v=>v===-1).length;
   const chOpts = sel => Object.keys(CH0).map(k=>`<option value="${k}" ${k===sel?'selected':''}>${esc(CH(k).n)}</option>`).join('');
   const devOpts = sel => DK.map(k=>`<option value="${k}" ${k===sel?'selected':''}>${DEV[k].n}</option>`).join('');
   const fuHtml = (key,arr,pdev,pch) => (arr||[]).map((f,j)=>{ const d=f.dev||(f.ch===pch?pdev:CH(f.ch).d);
-    return `<div class="fu" style="--c:${cssDev(d)}"><button data-send="${key}:${j}">הזרם: ${esc(f.l)} <span class="mu">(${esc(CH(f.ch).n)})</span></button><select data-fudev="${key}:${j}">${devOpts(d)}</select></div><div class="st" id="st-${I.ex}:${key}:${j}"></div>` }).join('');
+    return `<div class="fu" style="--c:${cssDev(d)}"><button data-send="${key}:${j}">הזרם: ${esc(f.l)} <span class="mu">(${esc(CH(f.ch).n)} · ${DEV[d].n})</span></button></div><div class="seg mini" style="--c:${cssDev(d)}">${DK.map(dd=>`<button data-fud="${key}:${j}" data-v="${dd}" class="${dd===d?'on':''}">${DEV[dd].n}</button>`).join('')}</div><div class="st" id="st-${I.ex}:${key}:${j}"></div>` }).join('');
   const op=e.open, opd=op.fu&&op.fu[0]?(op.fu[0].dev||CH(op.fu[0].ch).d):'mil';
   let h = `<div class="row" style="justify-content:space-between;margin-top:8px"><h2 style="font-size:22px">${esc(e.title)}</h2>
     <div class="row"><span class="score">✓ ${ok} · ✗ ${bad}</span><button class="small" id="resetRun">איפוס</button></div></div>
     <div class="card op"><h3>תמונת מצב פתיחה</h3><p style="margin:0">${esc(op.t)}</p>
     <div class="ach"><div class="lab">הישג נדרש</div>${esc(op.a||'')}${achBtns('o',R)}</div>${fuHtml('o',op.fu,opd,op.fu&&op.fu[0]?.ch)}</div>
-    <div class="card"><h3 style="font-size:17px">הזרמה חופשית</h3>
-      <textarea id="frT" rows="2" placeholder="מה להקריא? לדוגמה: חמ&quot;ל, כאן צחי. מצב תושבים: 7 אחוז דיווחו."></textarea>
-      <div class="row" style="margin-top:6px;display:grid;grid-template-columns:1fr 1fr;gap:6px"><select id="frC">${chOpts('cx')}</select><select id="frD">${devOpts('phone')}</select></div>
-      <div class="row" style="margin-top:6px;display:grid;grid-template-columns:1fr auto auto;gap:6px">
-        <input id="frW" placeholder="שם המתקשר (לטלפון)"><input id="frP" type="number" inputmode="numeric" placeholder="%" style="width:70px"><button class="small" id="frRes">מצב תושבים</button></div>
-      <button class="send" id="frGo" style="--c:var(--ink)">הזרם</button><div class="st" id="st-free"></div></div>`;
+    ${selfHtml('top')}`;
   e.inj.forEach((x,i)=>{ const d=x.dev||CH(x.ch).d; const k=String(i);
     h += `<div class="card inj" id="c-${i}" style="--c:${cssDev(d)}">
       <div class="hd"><div><span class="num">${i+1}</span><b>${esc(x.s||CH(x.ch).n)}</b>${x.who?` <span class="mu">· ${esc(x.who)}</span>`:''}</div>
       <select data-ch="${k}" style="width:auto;font-size:13px;padding:6px">${chOpts(x.ch)}</select></div>
+      <div class="seglab">לאן להזרים:</div>
       <div class="seg">${DK.map(dd=>`<button data-dev="${k}" data-v="${dd}" class="${dd===d?'on':''}">${DEV[dd].n}</button>`).join('')}</div>
       <textarea data-t="${k}" rows="3">${esc(x.t)}</textarea>
       <button class="send" data-send="${k}">הזרם ל${DEV[d].n}</button>
@@ -608,7 +618,7 @@ function drawRun(){
       ${x.note?`<div class="note">${esc(x.note)}</div>`:''}
       ${fuHtml(k,x.fu,d,x.ch)}
       <div class="ach"><div class="lab">הישג נדרש</div>${esc(x.a||'')}${achBtns(k,R)}</div>
-      <div class="row" style="margin-top:8px"><button class="small" data-stop="${d}">עצור את ה${DEV[d].n}</button></div></div>` });
+      <div class="row" style="margin-top:8px"><button class="small" data-stop="${d}">עצור את ה${DEV[d].n}</button></div></div>${selfHtml(i)}` });
   h += `<p class="mu" style="text-align:center;margin:30px 0">סוף תרגיל</p>`;
   $('t-run').innerHTML = h; Object.keys(I.st).forEach(stLine);
 }
@@ -629,15 +639,21 @@ function out(msg,sid){ if(!online(msg.dev)) toast(`שימו לב: ה${DEV[msg.de
   const ok = Net.pub('inj/'+msg.dev,msg); I.st[sid]={log:[[ok?'נשלח':'אין חיבור לשרת',Date.now()]]}; stLine(sid) }
 $('t-run').addEventListener('click',e=>{ const t=e.target.closest('button'); if(!t) return;
   if(t.dataset.send){ send(t.dataset.send); return }
+  if(t.dataset.fud){ setOvr(t.dataset.fud,{dev:t.dataset.v}); drawRun(); return }
+  if(t.dataset.self!=null){ I.selfAt=t.dataset.self; drawRun(); const bx=$('selfBox'); if(bx){ bx.scrollIntoView({block:'center'}); $('sfT').focus() } return }
+  if(t.dataset.sfd){ I.sf.dev=t.dataset.sfd; drawRun(); return }
+  if(t.dataset.sf==='close'){ I.selfAt=null; drawRun(); return }
+  if(t.dataset.sf==='res'){ const p=$('sfP').value; if(!p) return toast('הקלידו אחוז'); I.sf.t=`חמ"ל, כאן צחי. עדכון מצב תושבים: ${p} אחוז מהתושבים דיווחו.`; I.sf.ch='cx'; drawRun(); return }
+  if(t.dataset.sf==='go'){ const f=I.sf; if(!f.t.trim()) return toast('אין טקסט'); const c=CH(f.ch);
+    out({ id:'free', pid:'free', fu:false, dev:f.dev, text:f.t.trim(), who:f.who.trim()||c.n, v:{g:c.g,p:c.p,r:c.r}, snd:SET.dev[f.dev] }, 'free'); return }
   if(t.dataset.dev){ setOvr(t.dataset.dev,{dev:t.dataset.v}); drawRun(); return }
   if(t.dataset.ach){ const R=RES[I.ex]=RES[I.ex]||{}; const v=+t.dataset.v; R[t.dataset.ach]=R[t.dataset.ach]===v?0:v; LS.set('cd_res',RES); drawRun(); return }
   if(t.dataset.stop){ Net.pub('ctl/'+t.dataset.stop,{cmd:'stop'}); toast('נשלחה עצירה'); return }
   if(t.id==='resetRun'){ RES[I.ex]={}; LS.set('cd_res',RES); I.st={}; drawRun(); return }
-  if(t.id==='frRes'){ const p=$('frP').value; if(!p) return toast('הקלידו אחוז'); $('frT').value=`חמ"ל, כאן צחי. עדכון מצב תושבים: ${p} אחוז מהתושבים דיווחו.`; $('frC').value='cx'; return }
-  if(t.id==='frGo'){ const txt=$('frT').value.trim(); if(!txt) return toast('אין טקסט'); const c=CH($('frC').value), dev=$('frD').value;
-    out({ id:'free', pid:'free', fu:false, dev, text:txt, who:$('frW').value.trim()||c.n, v:{g:c.g,p:c.p,r:c.r}, snd:SET.dev[dev] }, 'free') }
 });
+$('t-run').addEventListener('input',e=>{ const t=e.target; if(t.id==='sfT') I.sf.t=t.value; if(t.id==='sfW') I.sf.who=t.value });
 $('t-run').addEventListener('change',e=>{ const t=e.target;
+  if(t.id==='sfC'){ I.sf.ch=t.value; I.sf.dev=CH(t.value).d; drawRun(); return }
   if(t.dataset.t!=null){ setOvr(t.dataset.t,{t:t.value}); toast('הטקסט נשמר',1200) }
   if(t.dataset.ch){ setOvr(t.dataset.ch,{ch:t.value}); drawRun() }
   if(t.dataset.fudev){ setOvr(t.dataset.fudev,{dev:t.value}); drawRun() }
