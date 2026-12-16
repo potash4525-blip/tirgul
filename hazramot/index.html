@@ -246,6 +246,7 @@ h1,h2,h3{margin:0;line-height:1.1}
 
 <script src="data.js"></script>
 <script>document.write('<script src="instructors.js?v='+Date.now()+'"><\/script>')</script>
+<script src="keys.js"></script>
 <script src="mqtt.min.js" onerror="document.write('<script src=&quot;https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js&quot;><\/script>')"></script>
 <script>
 {
@@ -517,55 +518,57 @@ const PIN_S='chamal-hazramot-v1:';
 let LIST = (typeof INSTRUCTORS!=='undefined'?INSTRUCTORS:[]).slice();
 async function sha(t){ const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)); return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('') }
 const findH = h => LIST.find(x=>x.h===h);
+// --- הזמנות חתומות: קישור אישי למדריך, בלי לשמור שום דבר בשום מקום ---
+const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const ub64u = s => Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((s.length+3)%4)),c=>c.charCodeAt(0));
+const ub64 = s => Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+let SIGNKEY=null;
+async function unlockKey(pin){ try{ const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pin),'PBKDF2',false,['deriveKey']);
+  const k=await crypto.subtle.deriveKey({name:'PBKDF2',salt:ub64(INV_KEY.salt),iterations:INV_KEY.iter,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['decrypt']);
+  const der=await crypto.subtle.decrypt({name:'AES-GCM',iv:ub64(INV_KEY.iv)},k,ub64(INV_KEY.enc));
+  SIGNKEY=await crypto.subtle.importKey('pkcs8',der,{name:'ECDSA',namedCurve:'P-256'},false,['sign']); return true }catch(e){ return false } }
+async function makeInvite(name,days){ const p={n:name,e:Math.floor(Date.now()/86400000)+days};
+  const pl=b64u(new TextEncoder().encode(JSON.stringify(p))); const sig=await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},SIGNKEY,new TextEncoder().encode(pl));
+  return pl+'.'+b64u(sig) }
+async function checkInvite(tok){ try{ const [pl,sg]=tok.split('.'); const key=await crypto.subtle.importKey('jwk',INV_KEY.pub,{name:'ECDSA',namedCurve:'P-256'},false,['verify']);
+  const ok=await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},key,ub64u(sg),new TextEncoder().encode(pl)); if(!ok) return null;
+  const p=JSON.parse(new TextDecoder().decode(ub64u(pl))); if(p.e < Math.floor(Date.now()/86400000)) return {expired:true,n:p.n};
+  return {name:p.n,h:'inv:'+sg.slice(0,16),exp:p.e} }catch(e){ return null } }
+const dstr = d => new Date(d*86400000).toLocaleDateString('he-IL');
+async function storedUser(){ const h=LS.get('cd_pin',null); const u=findH(h); if(u) return u;
+  const t=LS.get('cd_inv',null); if(t){ const v=await checkInvite(t); if(v&&!v.expired) return v; if(v&&v.expired){ LS.set('cd_inv',null); toast('תוקף הכניסה שלך כמדריך הסתיים – בקשו קישור חדש',5000) } } return null }
 function login(u){ I.me=u; $('insWho').textContent=u.name+' ·'; $('admTab').classList.toggle('hide',!u.admin); startIns(); if(u.admin) drawAdm() }
-$('goIns').addEventListener('click',()=>{ audio(); const u=findH(LS.get('cd_pin',null)); if(u) return login(u); $('pinIn').value=''; $('pinBox').classList.remove('hide'); $('pinIn').focus() });
+$('goIns').addEventListener('click',async()=>{ audio(); const u=await storedUser(); if(u) return login(u); $('pinIn').value=''; $('pinBox').classList.remove('hide'); $('pinIn').focus() });
 $('pinCancel').addEventListener('click',()=>$('pinBox').classList.add('hide'));
-async function pinTry(){ const u=findH(await sha(PIN_S+$('pinIn').value.trim()));
+async function pinTry(){ const pin=$('pinIn').value.trim(); const u=findH(await sha(PIN_S+pin));
   if(!u){ $('pinIn').value=''; return toast('קוד שגוי') }
+  if(u.admin) unlockKey(pin);
   LS.set('cd_pin',$('pinRem').checked?u.h:null); $('pinBox').classList.add('hide'); login(u) }
 $('pinGo').addEventListener('click',pinTry);
-// ---- ניהול מדריכים (מנהל בלבד) ----
-const GH='https://api.github.com/repos/potash4525-blip/tirgul/contents/hazramot/instructors.js';
-const ghTok = () => LS.get('cd_gh',null);
-const ghH = t => ({Authorization:'Bearer '+t, Accept:'application/vnd.github+json'});
-async function ghTest(t){ try{ const r=await fetch(GH+'?ref=main',{headers:ghH(t),cache:'no-store'}); if(!r.ok) return false; const j=await r.json(); return !!j.sha }catch(e){ return false } }
-async function ghSave(){ const t=ghTok(); if(!t) return; toast('שומר ב-GitHub…');
-  try{ const g=await fetch(GH+'?ref=main',{headers:ghH(t),cache:'no-store'}); if(!g.ok) throw 0; const {sha:fsha}=await g.json();
-    const bytes=new TextEncoder().encode(fileText()); let bin=''; bytes.forEach(x=>bin+=String.fromCharCode(x));
-    const r=await fetch(GH,{method:'PUT',headers:Object.assign({'Content-Type':'application/json'},ghH(t)),body:JSON.stringify({message:'עדכון רשימת מדריכים',content:btoa(bin),sha:fsha,branch:'main'})});
-    if(!r.ok) throw r.status; INSTRUCTORS.length=0; LIST.forEach(x=>INSTRUCTORS.push(Object.assign({},x))); toast('נשמר. פעיל בכל הטלפונים בעוד דקה-שתיים',4000); drawAdm() }
-  catch(e){ toast(e===401||e===403?'אין הרשאה – חברו טוקן מחדש':'השמירה נכשלה – נסו שוב',5000) } }
-let NEWC = {};
-function fileText(){ return `// רשימת מדריכים. h = טביעה (hash) של הקוד – הקוד עצמו לא נשמר כאן.\n// admin:true = מנהל (רואה את לשונית "ניהול מדריכים").\n// את הקובץ הזה מעדכנים מתוך לשונית "ניהול מדריכים" באפליקציה.\nconst INSTRUCTORS = [\n${LIST.map(x=>`  { name: ${JSON.stringify(x.name)}, h: '${x.h}'${x.admin?', admin: true':''} }`).join(',\n')}\n];\n` }
-function drawAdm(){ const changed = JSON.stringify(LIST)!==JSON.stringify(INSTRUCTORS);
-  $('t-adm').innerHTML = `<div class="card"><h3>מדריכים</h3><p class="mu">לכל מדריך קוד אישי משלו. הקוד מוצג רק פעם אחת, כשיוצרים אותו – רשמו אותו ושלחו למדריך.</p>
-  ${LIST.map((x,i)=>`<div class="row" style="justify-content:space-between;padding:10px 0;border-top:1px solid var(--ln)"><div><b>${esc(x.name)}</b>${x.admin?' <span class="mu">· מנהל</span>':''}${NEWC[x.h]?`<div style="font-size:22px;letter-spacing:4px;color:var(--ok)">קוד: ${NEWC[x.h]}</div>`:''}</div>${x.admin&&LIST.filter(y=>y.admin).length===1?'':`<button class="small" data-del="${i}">הסרה</button>`}</div>`).join('')}
-  <div class="row" style="margin-top:12px;flex-wrap:nowrap"><input id="admName" placeholder="שם המדריך החדש"><button id="admAdd" style="background:var(--ok);color:#03210d">הוסף</button></div></div>
-  <div class="card"><h3>שמירה אוטומטית ב-GitHub</h3>
-  ${ghTok()?`<p style="color:var(--ok)">מחובר. כל הוספה או הסרה נשמרת לבד, ופעילה בכל הטלפונים אחרי דקה-שתיים.</p>
-    ${changed?`<button id="admSave" style="width:100%;background:var(--ok);color:#03210d;font-weight:700">שמור עכשיו</button>`:''}
-    <button class="small" id="ghOff" style="margin-top:8px">ניתוק</button>`
-  :`<p class="mu">חיבור חד-פעמי: אחריו "הוסף" שומר לבד, בלי להיכנס ל-GitHub.</p>
-    <p>1. פתחו את <a style="color:var(--phone)" href="https://github.com/settings/personal-access-tokens/new">יצירת טוקן ב-GitHub</a>.<br>
-    2. שם: <b>hazramot</b>. תוקף: שנה.<br>
-    3. ב-Repository access בחרו <b>Only select repositories</b> ← <b>tirgul</b>.<br>
-    4. ב-Permissions ← Repository permissions ← <b>Contents</b>: בחרו <b>Read and write</b>.<br>
-    5. Generate token, העתיקו והדביקו כאן:</p>
-    <div class="row" style="flex-wrap:nowrap"><input id="ghIn" type="password" autocomplete="off" placeholder="github_pat_..." style="direction:ltr"><button id="ghSet" style="background:var(--ok);color:#03210d">חבר</button></div>
-    <p class="mu" style="font-size:13px">הטוקן נשמר רק בטלפון הזה. אל תשלחו אותו לאף אחד.</p>
-    ${changed?`<details style="margin-top:8px"><summary class="mu">או שמירה ידנית</summary><button id="admCopy" style="width:100%;margin:6px 0">העתק קובץ</button>
-    <a href="https://github.com/potash4525-blip/tirgul/edit/main/hazramot/instructors.js" style="color:var(--phone)">עריכת הקובץ ב-GitHub</a>, מחקו הכול, הדביקו ו-Commit changes.</details>`:''}`}
-  </div>`; }
+// פתיחת קישור הזמנה
+(async()=>{ const m=location.hash.match(/inv=([\w\-]+\.[\w\-]+)/); if(!m) return; history.replaceState(null,'',location.pathname+location.search);
+  const v=await checkInvite(m[1]); if(!v) return toast('קישור הזמנה לא תקין',5000); if(v.expired) return toast('תוקף הקישור הסתיים – בקשו קישור חדש',5000);
+  LS.set('cd_inv',m[1]); $('goIns').textContent='כניסה כמדריך: '+v.name; toast(`שלום ${v.name}, הטלפון הזה מוגדר כמדריך עד ${dstr(v.exp)}`,5000) })();
+// ---- ניהול מדריכים (מנהל): יצירת קישורי הזמנה ----
+function drawAdm(){ $('t-adm').innerHTML = `<div class="card"><h3>הוספת מדריך</h3>
+  <p class="mu">כותבים שם, בוחרים לכמה זמן, ושולחים למדריך את הקישור בוואטסאפ. הוא לוחץ על הקישור – ונכנס כמדריך. אין צורך בקוד ואין צורך לשמור כלום.</p>
+  ${SIGNKEY?'':`<div class="row" style="flex-wrap:nowrap;margin:8px 0"><input id="admPin" type="password" inputmode="numeric" placeholder="קוד המנהל שלך (פעם אחת)"><button id="admUnlock">אישור</button></div>`}
+  <input id="admName" placeholder="שם המדריך" style="margin-top:6px">
+  <div class="seglab">הכניסה תקפה ל:</div>
+  <div class="seg" id="admDays">${[[1,'יום'],[7,'שבוע'],[30,'חודש'],[365,'שנה']].map(([d,n])=>`<button data-days="${d}" class="${(I.days||30)===d?'on':''}" style="--c:var(--ok)">${n}</button>`).join('')}</div>
+  <button class="send" id="admMake" style="--c:var(--ok)">צור קישור למדריך</button>
+  <div id="admOut"></div></div>
+  <div class="card"><h3>חדרים</h3><p class="mu">כל מדריך שנכנס מקבל אוטומטית חדר משלו (קוד תרגיל בן 5 ספרות). אין צורך לפתוח חדרים ידנית. מדריך שרוצה חדר נקי לוחץ "קוד חדש".</p></div>` }
 $('t-adm').addEventListener('click',async e=>{ const b=e.target.closest('button'); if(!b) return;
-  if(b.id==='admAdd'){ const n=$('admName').value.trim(); if(!n) return toast('הקלידו שם');
-    let code; do{ const r=new Uint32Array(1); crypto.getRandomValues(r); code=String(100000+r[0]%900000) }while(false);
-    const h=await sha(PIN_S+code); LIST.push({name:n,h}); NEWC[h]=code; drawAdm(); if(ghTok()) ghSave(); return }
-  if(b.dataset.del){ const x=LIST[+b.dataset.del]; if(x.h===I.me.h) return toast('אי אפשר להסיר את עצמך'); LIST.splice(+b.dataset.del,1); drawAdm(); if(ghTok()) ghSave(); return }
-  if(b.id==='admSave') return ghSave();
-  if(b.id==='ghOff'){ LS.set('cd_gh',null); drawAdm(); return }
-  if(b.id==='ghSet'){ const t=$('ghIn').value.trim(); if(!t) return; b.disabled=true; const ok=await ghTest(t); b.disabled=false;
-    if(!ok) return toast('הטוקן לא עובד – בדקו שבחרתם tirgul והרשאת Contents: Read and write',6000); LS.set('cd_gh',t); toast('מחובר ל-GitHub'); drawAdm(); if(JSON.stringify(LIST)!==JSON.stringify(INSTRUCTORS)) ghSave(); return }
-  if(b.id==='admCopy'){ try{ await navigator.clipboard.writeText(fileText()); toast('הועתק') }catch(_){ toast('סמנו את הטקסט למטה והעתיקו ידנית') } } });
+  if(b.dataset.days){ I.days=+b.dataset.days; drawAdm(); return }
+  if(b.id==='admUnlock'){ b.disabled=true; const ok=await unlockKey($('admPin').value.trim()); b.disabled=false; if(!ok) return toast('קוד שגוי'); const n=$('admName').value; drawAdm(); $('admName').value=n; return }
+  if(b.id==='admMake'){ const n=$('admName').value.trim(); if(!n) return toast('כתבו שם'); if(!SIGNKEY) return toast('הקלידו קודם את קוד המנהל');
+    const days=I.days||30; const tok=await makeInvite(n,days); const link=location.origin+location.pathname+'#inv='+tok;
+    const msg=`שלום ${n}, זה הקישור שלך לכניסה כמדריך באפליקציית הזרמות חמ"ל (בתוקף עד ${dstr(Math.floor(Date.now()/86400000)+days)}):\n${link}`; I.inv={link,msg};
+    $('admOut').innerHTML=`<div style="margin-top:12px;padding:12px;border-radius:12px;background:#0b100d;border:1px solid var(--ok)"><b>הקישור של ${esc(n)} מוכן</b>
+      <div class="row" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px"><a href="https://wa.me/?text=${encodeURIComponent(msg)}" style="display:grid;place-items:center;min-height:48px;border-radius:12px;background:#25d366;color:#04210f;font-weight:700;text-decoration:none">שלח בוואטסאפ</a><button id="admCopyL">העתק</button></div>
+      <div class="mu" style="direction:ltr;font-size:11px;overflow-wrap:anywhere;margin-top:8px">${esc(link)}</div></div>`; return }
+  if(b.id==='admCopyL'){ try{ await navigator.clipboard.writeText(I.inv.msg); toast('הועתק') }catch(_){ toast('סמנו את הקישור והעתיקו ידנית') } } });
 $('pinIn').addEventListener('keydown',e=>{ if(e.key==='Enter') pinTry() });
 $('newCode').addEventListener('click',()=>{ LS.set('cd_code',null); I.hb={}; startIns(); toast('נוצר קוד חדש – יש לחבר את המכשירים מחדש') });
 $('exitIns').addEventListener('click',()=>{ txStop(); Net.stop(); LS.set('cd_pin',null); location.href=location.pathname });
