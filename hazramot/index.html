@@ -24,7 +24,7 @@ h1,h2,h3{margin:0;line-height:1.1}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .mu{color:var(--mu);font-size:14px}
 .card{background:var(--pn);border:1px solid var(--ln);border-radius:16px;padding:14px;margin:12px 0}
-.toast{position:fixed;bottom:calc(16px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:#000c;border:1px solid var(--ln);padding:10px 16px;border-radius:12px;z-index:50;max-width:90vw}
+.toast{position:fixed;bottom:calc(96px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:#000c;border:1px solid var(--ln);padding:10px 16px;border-radius:12px;z-index:50;max-width:90vw}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -83,6 +83,8 @@ h1,h2,h3{margin:0;line-height:1.1}
 .callbtns{display:flex;gap:40px;margin-top:20px}
 .cb{width:84px;height:84px;border-radius:50%;font-size:16px;font-weight:700}
 .cb.ans{background:var(--ok);color:#03210d}.cb.dec{background:var(--bad);color:#fff}
+.contacts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.contacts button{min-height:54px;background:var(--pn);border:1px solid var(--ln)}
 .devfoot{padding:10px 16px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
 .devfoot button{min-height:40px;font-size:14px}
 </style>
@@ -98,7 +100,15 @@ h1,h2,h3{margin:0;line-height:1.1}
     <div class="tr hide" id="trR"></div>
   </div>
   <div class="phone hide" id="phoneUI">
-    <div id="phIdle"><div class="clock" id="clock">--:--</div><div class="mu">ממתין לשיחות</div></div>
+    <div id="phIdle"><div class="clock" id="clock">--:--</div><div class="mu">ממתין לשיחות</div>
+      <button id="dialBtn" style="margin-top:28px;min-height:60px;padding:10px 34px;font-size:20px;background:var(--ok);color:#03210d;font-weight:700">חיוג</button></div>
+    <div id="phDial" class="hide" style="width:100%;max-width:420px">
+      <div class="mu" style="margin-bottom:8px">למי להתקשר?</div>
+      <div id="contacts" class="contacts"></div>
+      <div class="row" style="margin-top:10px;flex-wrap:nowrap"><input id="dialNum" inputmode="tel" placeholder="מספר או שם אחר"><button id="dialGo" style="background:var(--ok);color:#03210d">חייג</button></div>
+      <button id="dialBack" style="margin-top:12px;width:100%">חזרה</button></div>
+    <div id="phOut" class="hide"><div class="mu">מחייג…</div><div class="caller" id="callerO"></div>
+      <div class="callbtns"><button class="cb dec" id="outCancel">נתק</button></div></div>
     <div id="phRing" class="hide"><div class="mu">שיחה נכנסת</div><div class="caller pulse" id="callerR"></div>
       <div class="callbtns"><button class="cb dec" id="decBtn">דחה</button><button class="cb ans" id="ansBtn">ענה</button></div></div>
     <div id="phCall" class="hide"><div class="mu">בשיחה</div><div class="caller" id="callerC"></div><div class="mu" id="callT">00:00</div>
@@ -154,6 +164,17 @@ h1,h2,h3{margin:0;line-height:1.1}
 .setrow{display:grid;grid-template-columns:110px minmax(0,1fr);gap:8px;align-items:center;margin:6px 0}
 .setrow label{font-size:14px;color:var(--mu)}
 .links .row{margin:6px 0}
+#ins .wrap{padding-bottom:110px}
+#con{position:fixed;bottom:0;inset-inline:0;z-index:30;background:#0b100df5;border-top:1px solid var(--ln);padding:8px 10px calc(8px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+#con button{min-height:62px;font-size:14px;line-height:1.2;border:2px solid var(--c);background:#121a15;user-select:none;-webkit-user-select:none;touch-action:none;-webkit-touch-callout:none}
+#con button small{display:block;font-size:11px;color:var(--mu);font-weight:400}
+#con button.down{background:var(--bad);border-color:var(--bad);color:#fff}
+#con button.busy{background:#123a20}
+#con button.ringing{animation:pu 1s infinite;background:var(--ok);color:#03210d}
+#sheet{position:fixed;inset-inline:0;bottom:0;z-index:35;background:var(--pn);border-top:2px solid var(--phone);border-radius:18px 18px 0 0;padding:16px 16px calc(96px + env(safe-area-inset-bottom));box-shadow:0 -10px 40px #000a}
+#sheet h3{font-size:22px}
+.talk{width:100%;min-height:110px;font-size:24px;font-weight:800;background:#1b2a20;border:3px solid var(--phone);margin-top:12px;user-select:none;-webkit-user-select:none;touch-action:none;-webkit-touch-callout:none}
+.talk.down{background:var(--bad);border-color:var(--bad)}
 </style>
 <section id="ins" class="hide">
   <header><div class="wrap">
@@ -187,7 +208,8 @@ h1,h2,h3{margin:0;line-height:1.1}
     <div id="t-links" class="hide">
       <div class="card links">
         <h3>חיבור המכשירים</h3>
-        <p class="mu">על כל מכשיר: פותחים את הקישור שלו, או נכנסים לאפליקציה ומקלידים את הקוד <b id="codeAgain"></b>. מספיק מכשיר אחד לכל סוג. הדיבור נוצר על המכשיר עצמו, ולמכשיר של המדריך אין מיקרופון פתוח, ולכן אין אקו גם כשיושבים יחד.</p>
+        <p class="mu">על כל מכשיר: פותחים את הקישור שלו, או נכנסים לאפליקציה ומקלידים את הקוד <b id="codeAgain"></b>. מספיק מכשיר אחד לכל סוג.</p>
+        <p style="color:#ffd68a">למדריך: עבדו עם אוזניות (חוטיות או בלוטות'). כך החניכים לא שומעים את עצמם חוזר, ואין אקו. המיקרופון שלכם נפתח רק כשאתם לוחצים "לחץ ודבר".</p>
         <div id="linkRows"></div>
       </div>
     </div>
@@ -200,6 +222,13 @@ h1,h2,h3{margin:0;line-height:1.1}
 #pinBox .card{width:100%;max-width:360px;text-align:center}
 #pinIn{text-align:center;font-size:28px;letter-spacing:8px;margin:12px 0}
 </style>
+<div id="con" class="hide">
+  <button data-cp="mil" style="--c:var(--mil)">קשר צבאי<small>לחץ ודבר</small></button>
+  <button data-cp="civ" style="--c:var(--civ)">קשר אזרחי<small>לחץ ודבר</small></button>
+  <button data-cp="wave" style="--c:var(--wave)">Wave<small>לחץ ודבר</small></button>
+  <button id="conPh" style="--c:var(--phone)">טלפון<small id="conPhS">חיוג / שיחות</small></button>
+</div>
+<div id="sheet" class="hide"></div>
 <div id="pinBox" class="hide"><div class="card">
   <h3 style="font-size:22px">כניסת מדריך</h3>
   <p class="mu">הקלידו את קוד המדריך</p>
@@ -266,7 +295,7 @@ const Net = {
     });
   },
   upd(f){ this.up = this.cl.filter(c=>c.connected).length; f&&f(this.up) },
-  pub(t,m){ m.mid = m.mid||uid(); const s=JSON.stringify(m); this.cl.forEach(c=>{ if(c.connected) c.publish(this.base+t,s,{qos:1}) }); return this.up>0 },
+  pub(t,m,q=1){ m.mid = m.mid||uid(); const s=JSON.stringify(m); this.cl.forEach(c=>{ if(c.connected) c.publish(this.base+t,s,{qos:q}) }); return this.up>0 },
   stop(){ this.cl.forEach(c=>{try{c.end(true)}catch(e){}}); this.cl=[]; this.up=0 }
 };
 
@@ -321,6 +350,36 @@ async function speak(text,v){ if(!('speechSynthesis' in window)) return; speechS
 }
 const SPK={stop:false};
 
+// ---------- שמע חי: מיקרופון → 8kHz µ-law → MQTT ----------
+const MUD = new Float32Array(256);
+for(let u=0;u<256;u++){ const x=~u&0xFF, sg=x&0x80, e=(x>>4)&7, m=x&0x0F; let v=(((m<<3)+0x84)<<e)-0x84; MUD[u]=(sg?-v:v)/32768 }
+function mulaw(f){ let v=Math.round(Math.max(-1,Math.min(1,f))*32767); const sg=v<0?0x80:0; if(v<0)v=-v; v=Math.min(v,32635)+0x84;
+  let e=7; for(let k=0x4000;(v&k)===0&&e>0;k>>=1) e--; const m=(v>>(e+3))&0x0F; return (~(sg|(e<<4)|m))&0xFF }
+const MIC={stream:null,tx:null,buf:[],sum:0,n:0,acc:0,seq:0,sid:null};
+async function micInit(){ if(MIC.stream) return true;
+  try{ MIC.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1}}) }
+  catch(e){ toast('אין גישה למיקרופון – אשרו הרשאה בדפדפן',5000); return false }
+  const a=audio(), src=a.createMediaStreamSource(MIC.stream), pr=a.createScriptProcessor(2048,1,1), z=a.createGain(); z.gain.value=0;
+  src.connect(pr); pr.connect(z); z.connect(a.destination); const ratio=a.sampleRate/8000;
+  pr.onaudioprocess=e=>{ if(!MIC.tx) return; const d=e.inputBuffer.getChannelData(0);
+    for(let i=0;i<d.length;i++){ MIC.sum+=d[i]; MIC.n++; MIC.acc++; if(MIC.acc>=ratio){ MIC.acc-=ratio; MIC.buf.push(MIC.sum/MIC.n); MIC.sum=0; MIC.n=0; if(MIC.buf.length>=800) micFlush() } } };
+  MIC.pr=pr; return true }
+function micFlush(){ if(!MIC.tx||!MIC.buf.length) return; const b=MIC.buf; MIC.buf=[]; let str=''; for(let i=0;i<b.length;i++) str+=String.fromCharCode(mulaw(b[i]*1.6));
+  Net.pub(MIC.tx,{mid:MIC.sid+':'+MIC.seq,sid:MIC.sid,seq:MIC.seq++,d:btoa(str)},0) }
+async function txStart(topic,meta={}){ if(!(await micInit())) return false; if(MIC.tx) txStop();
+  MIC.tx=topic; MIC.sid=uid(); MIC.seq=0; MIC.buf=[]; MIC.sum=0; MIC.n=0; Net.pub(topic,Object.assign({mid:MIC.sid+':s',sid:MIC.sid,ev:'start'},meta)); return true }
+function txStop(){ if(!MIC.tx) return; micFlush(); Net.pub(MIC.tx,{mid:MIC.sid+':e',sid:MIC.sid,ev:'end',n:MIC.seq}); MIC.tx=null }
+const PL={}, ENDED=new Set();
+function playChunk(m){ if(ENDED.has(m.sid)||!m.d) return; const a=audio(), now=a.currentTime; let p=PL[m.sid];
+  if(!p){ const hp=a.createBiquadFilter(), lp=a.createBiquadFilter(), g=a.createGain(); hp.type='highpass'; hp.frequency.value=280; lp.type='lowpass'; lp.frequency.value=3400; g.gain.value=1.4;
+    hp.connect(lp); lp.connect(g); g.connect(MASTER); p=PL[m.sid]={base:now+0.35-m.seq*0.1,out:hp,last:now} }
+  let t=p.base+m.seq*0.1; if(t<now+0.02||t>now+1.5){ p.base=now+0.25-m.seq*0.1; t=p.base+m.seq*0.1 }
+  const raw=atob(m.d), buf=a.createBuffer(1,raw.length,8000), ch=buf.getChannelData(0); for(let i=0;i<raw.length;i++) ch[i]=MUD[raw.charCodeAt(i)];
+  const s=a.createBufferSource(); s.buffer=buf; s.connect(p.out); s.start(t); p.last=Math.max(p.last,t+raw.length/8000) }
+function endStream(sid,cb){ ENDED.add(sid); const p=PL[sid], a=audio(); const w=p?Math.max(0,p.last-a.currentTime):0;
+  setTimeout(()=>{ delete PL[sid]; cb&&cb() }, w*1000+80) }
+function ringback(){ const go=()=>{ tone(425,audio().currentTime+0.05,1,'sine',0.14) }; go(); const h=setInterval(go,4000); return ()=>clearInterval(h) }
+
 // ================= מכשיר =================
 let D = { dev:null, code:'', q:[], busy:false, ring:null, call:null, tr:false, ptt:false };
 let pick = 'civ';
@@ -336,8 +395,9 @@ async function joinDev(code,dev){
   show('dev'); $('dev').style.setProperty('--c',cssDev(dev)); $('devName').textContent=DEV[dev].n; $('devCode').textContent=code;
   const isPh = dev==='phone'; $('radioUI').classList.toggle('hide',isPh); $('phoneUI').classList.toggle('hide',!isPh);
   phState('idle'); radioState('idle');
-  Net.on = { ['inj/'+dev]:m=>{ D.q.push(m); pump() }, ['ctl/'+dev]:m=>ctl(m) };
-  Net.start(code,['inj/'+dev,'ctl/'+dev],n=>{ $('devConn').classList.toggle('ok',n>0); if(n>0) hb() });
+  Net.on = { ['inj/'+dev]:m=>{ D.q.push(m); pump() }, ['ctl/'+dev]:m=>ctl(m), ['au/dn/'+dev]:m=>devAudio(m), ['cl/'+dev]:m=>devCall(m) };
+  micInit();
+  Net.start(code,['inj/'+dev,'ctl/'+dev,'au/dn/'+dev,'cl/'+dev],n=>{ $('devConn').classList.toggle('ok',n>0); if(n>0) hb() });
   clearInterval(D.hbh); D.hbh=setInterval(hb,5000);
   try{ D.wl = await navigator.wakeLock?.request('screen') }catch(e){}
   setTimeout(()=>{ loadVoices(); if('speechSynthesis' in window && !VOICES.length) toast('לא נמצא קול עברי במכשיר. התקינו "Google Text-to-Speech" ועברית בהגדרות.',6000) },1500);
@@ -366,32 +426,58 @@ async function radioRx(m){
   await wait(playFx(s.start)*1000+60);
   const stopN = noiseBed(s.noise); await speak(m.text,m.v); stopN();
   await wait(playFx(s.end)*1000+80);
-  radioState('idle'); st(m.id,'done'); D.busy=false; pump();
+  if(!D.live) radioState('idle'); st(m.id,'done'); D.busy=false; pump();
 }
 function pttDown(e){ e.preventDefault(); if($('ptt').disabled) return; D.ptt=true; $('ptt').classList.add('down'); radioState('tx');
-  try{ $('ptt').setPointerCapture(e.pointerId) }catch(_){} navigator.vibrate&&navigator.vibrate(30); Net.pub('ptt',{dev:D.dev,on:1}) }
-function pttUp(){ if(!D.ptt) return; D.ptt=false; $('ptt').classList.remove('down'); radioState('idle'); Net.pub('ptt',{dev:D.dev,on:0}); hb() }
+  try{ $('ptt').setPointerCapture(e.pointerId) }catch(_){} navigator.vibrate&&navigator.vibrate(30); Net.pub('ptt',{dev:D.dev,on:1}); txStart('au/up/'+D.dev).then(()=>{ if(!D.ptt) txStop() }) }
+function pttUp(){ if(!D.ptt) return; D.ptt=false; txStop(); $('ptt').classList.remove('down'); radioState('idle'); Net.pub('ptt',{dev:D.dev,on:0}); hb() }
 $('ptt').addEventListener('pointerdown',pttDown);
 ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>$('ptt').addEventListener(ev,pttUp));
 $('ptt').addEventListener('contextmenu',e=>e.preventDefault());
 // ---- טלפון ----
-function phState(s){ ['idle','ring','call'].forEach(k=>$('ph'+k[0].toUpperCase()+k.slice(1)).classList.toggle('hide',k!==s)) }
+function phState(s){ ['idle','ring','call','dial','out'].forEach(k=>$('ph'+k[0].toUpperCase()+k.slice(1)).classList.toggle('hide',k!==s)) }
 setInterval(()=>{ $('clock').textContent=new Date().toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'});
   if(D.call&&D.call.answered){ const s=Math.floor((Date.now()-D.call.t0)/1000); $('callT').textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0') } },1000);
 function incoming(m){ return new Promise(res=>{
   const s=m.snd||SET.dev.phone; MASTER.gain.value=s.vol??1;
-  D.call={pid:m.pid,m,answered:false,res}; $('callerR').textContent=$('callerC').textContent=m.who||'מספר לא מזוהה';
-  phState('ring'); D.state='ring'; st(m.id,'ringing'); D.ring=ringLoop(s.ring);
-  D.call.to=setTimeout(()=>{ if(D.call&&!D.call.answered){ D.ring&&D.ring(); D.ring=null; st(m.id,'missed'); endCall(true) } },40000);
+  D.call={cid:m.id,pid:m.pid,m,dir:'in',answered:false,res}; $('callerR').textContent=$('callerC').textContent=m.who||'מספר לא מזוהה';
+  phState('ring'); D.state='ring'; if(!m.live) st(m.id,'ringing'); D.ring=ringLoop(s.ring);
+  D.call.to=setTimeout(()=>{ if(D.call&&!D.call.answered){ D.ring&&D.ring(); D.ring=null; if(!D.call.m.live) st(m.id,'missed'); endCall(true) } },40000);
 }) }
+function callUp(c){ c.answered=true; c.t0=Date.now(); phState('call'); D.state='call'; hb(); txStart('au/up/phone').then(()=>{ if(D.call!==c) txStop() }) }
 $('ansBtn').addEventListener('click',async()=>{ const c=D.call; if(!c||c.answered) return; clearTimeout(c.to); D.ring&&D.ring(); D.ring=null;
-  c.answered=true; c.t0=Date.now(); phState('call'); D.state='call'; st(c.m.id,'answered'); await wait(600); inCallSay(c.m) });
-$('decBtn').addEventListener('click',()=>{ const c=D.call; if(!c) return; clearTimeout(c.to); D.ring&&D.ring(); D.ring=null; st(c.m.id,'declined'); endCall(true) });
-$('hangBtn').addEventListener('click',()=>{ SPK.stop=true; speechSynthesis.cancel(); setTimeout(()=>SPK.stop=false,200); if(D.call) st(D.call.m.id,'hungup'); endCall(true) });
+  callUp(c); Net.pub('cu',{ev:'answer',cid:c.cid,who:c.m.who}); if(c.m.live) return; st(c.m.id,'answered'); await wait(600); inCallSay(c.m) });
+$('decBtn').addEventListener('click',()=>{ const c=D.call; if(!c) return; clearTimeout(c.to); D.ring&&D.ring(); D.ring=null; if(!c.m.live) st(c.m.id,'declined'); endCall(true) });
+$('hangBtn').addEventListener('click',()=>{ SPK.stop=true; speechSynthesis.cancel(); setTimeout(()=>SPK.stop=false,200); if(D.call&&D.call.m&&!D.call.m.live) st(D.call.m.id,'hungup'); endCall(true) });
 async function inCallSay(m){ const c=D.call; if(!c) return; c.speaking=true; $('trP').textContent=m.text; if(m.id!==c.m.id) st(m.id,'playing');
   const stopN=noiseBed((m.snd||SET.dev.phone).noise); await speak(m.text,m.v); stopN(); st(m.id,'done'); if(!D.call) return; c.speaking=false;
   if(m.hang){ await wait(playFx('busy')*1000); st(m.id,'cut'); endCall(true); return } pump() }
-function endCall(){ const c=D.call; D.call=null; phState('idle'); D.state='idle'; hb(); D.busy=false; if(c&&c.res) c.res(); setTimeout(pump,800) }
+function endCall(notify){ const c=D.call; if(!c) return; D.call=null; clearTimeout(c.to); D.ring&&D.ring(); D.ring=null; D.rb&&D.rb(); D.rb=null; txStop();
+  if(notify) Net.pub('cu',{ev:'end',cid:c.cid}); phState('idle'); D.state='idle'; hb(); D.busy=false; if(c.res) c.res(); setTimeout(pump,800) }
+// חיוג יוצא מהחניך
+const CONTACTS=['רבש"ץ','מוקד מועצה','צח"י','חמ"ל פלוגה','חמ"ל הגמ"ר','תצפית','ש"ג','משטרה 100','מד"א 101','כיבוי והצלה 102'];
+$('contacts').innerHTML=CONTACTS.map(c=>`<button data-to="${esc(c)}">${esc(c)}</button>`).join('');
+$('dialBtn').addEventListener('click',()=>{ if(!D.busy) phState('dial') });
+$('dialBack').addEventListener('click',()=>phState('idle'));
+$('contacts').addEventListener('click',e=>{ const b=e.target.closest('[data-to]'); if(b) dial(b.dataset.to) });
+$('dialGo').addEventListener('click',()=>{ const v=$('dialNum').value.trim(); if(v){ $('dialNum').value=''; dial(v) } });
+$('outCancel').addEventListener('click',()=>endCall(true));
+function dial(to){ if(D.busy) return toast('יש שיחה פעילה'); audio(); D.busy=true; const cid='c'+uid();
+  D.call={cid,dir:'out',who:to,answered:false,m:{live:true,who:to}}; $('callerO').textContent=$('callerC').textContent=to; $('trP').textContent='';
+  phState('out'); D.state='out'; hb(); Net.pub('cu',{ev:'dial',cid,to}); D.rb=ringback();
+  D.call.to=setTimeout(()=>{ if(D.call&&!D.call.answered){ D.rb&&D.rb(); D.rb=null; playFx('busy'); endCall(true) } },45000) }
+function devCall(m){ const c=D.call;
+  if(m.cmd==='ring'){ if(D.busy||c){ Net.pub('cu',{ev:'busy',cid:m.cid}); return } D.q.unshift({id:m.cid,pid:m.cid,who:m.who,live:true,snd:m.snd}); pump(); return }
+  if(!c||c.cid!==m.cid) return;
+  if(m.cmd==='answer'&&c.dir==='out'&&!c.answered){ clearTimeout(c.to); D.rb&&D.rb(); D.rb=null; callUp(c); return }
+  if(m.cmd==='reject'||m.cmd==='hang'){ SPK.stop=true; speechSynthesis.cancel(); setTimeout(()=>SPK.stop=false,200); D.rb&&D.rb(); D.rb=null; D.ring&&D.ring(); D.ring=null; playFx('busy'); endCall(false) } }
+// שמע חי מהמדריך
+function devAudio(m){
+  if(D.dev==='phone'){ if(!D.call||!D.call.answered) return; if(m.ev==='end') return endStream(m.sid); if(!m.ev) playChunk(m); return }
+  const s=m.snd||SET.dev[D.dev]||{};
+  if(m.ev==='start'){ D.live=true; if(D.ptt) pttUp(); MASTER.gain.value=s.vol??1; radioState('rx','חמ"ל'); D.liveN&&D.liveN(); playFx(s.start); D.liveN=noiseBed(s.noise); D.liveS=s; return }
+  if(m.ev==='end'){ endStream(m.sid,()=>{ D.liveN&&D.liveN(); D.liveN=null; playFx((D.liveS||s).end); D.live=false; if(!D.busy) radioState('idle'); hb() }); return }
+  if(!D.live){ D.live=true; radioState('rx','חמ"ל') } playChunk(m) }
 // ---- כפתורי מכשיר ----
 $('testBtn').addEventListener('click',test);
 $('trBtn').addEventListener('click',()=>{ D.tr=!D.tr; $('trBtn').textContent='תמליל: '+(D.tr?'פעיל':'כבוי'); $('trR').classList.toggle('hide',!D.tr); $('trP').classList.toggle('hide',!D.tr) });
@@ -414,8 +500,10 @@ function startIns(){
   I.code = LS.get('cd_code',null) || String(Math.floor(10000+Math.random()*89999)); LS.set('cd_code',I.code);
   show('ins'); $('insCode').textContent=$('codeAgain').textContent=I.code;
   Net.on = { hb:(m)=>{ I.hb[m.dev]={t:Date.now(),s:m.s}; chips() }, st:(m)=>{ (I.st[m.id]=I.st[m.id]||{log:[]}).log.push([m.s,Date.now()]); I.hb[m.dev]={t:Date.now(),s:m.s==='ringing'?'ring':m.s==='answered'||m.s==='playing'&&m.dev==='phone'?'call':m.s==='playing'?'rx':'idle'}; chips(); stLine(m.id) },
-    ptt:(m)=>{ I.ptt[m.dev]=!!m.on; chips() } };
-  Net.start(I.code,['hb/+','st','ptt'],n=>$('insConn').classList.toggle('ok',n>0));
+    ptt:(m)=>{ I.ptt[m.dev]=!!m.on; chips(); conDraw() },
+    'au/up':(m,t)=>insAudio(m,t.split('/')[2]), cu:(m)=>insCall(m) };
+  Net.start(I.code,['hb/+','st','ptt','au/up/+','cu'],n=>$('insConn').classList.toggle('ok',n>0));
+  $('con').classList.remove('hide'); conDraw(); micInit();
   clearInterval(I.ch); I.ch=setInterval(chips,3000);
   chips(); drawList(); drawLinks(); drawSet(); gen(); if(I.ex) drawRun();
 }
@@ -429,7 +517,7 @@ async function pinTry(){ const ok = (await sha(PIN_S+$('pinIn').value.trim()))==
 $('pinGo').addEventListener('click',pinTry);
 $('pinIn').addEventListener('keydown',e=>{ if(e.key==='Enter') pinTry() });
 $('newCode').addEventListener('click',()=>{ LS.set('cd_code',null); I.hb={}; startIns(); toast('נוצר קוד חדש – יש לחבר את המכשירים מחדש') });
-$('exitIns').addEventListener('click',()=>{ Net.stop(); LS.set('cd_pin',null); location.href=location.pathname });
+$('exitIns').addEventListener('click',()=>{ txStop(); Net.stop(); LS.set('cd_pin',null); location.href=location.pathname });
 $('tabs').addEventListener('click',e=>{ const b=e.target.closest('[data-t]'); if(!b) return; tab(b.dataset.t) });
 function tab(t){ I.tab=t; [...$('tabs').children].forEach(b=>b.classList.toggle('on',b.dataset.t===t)); ['pick','run','links','set'].forEach(k=>$('t-'+k).classList.toggle('hide',k!==t)); window.scrollTo(0,0) }
 const online = d => I.hb[d] && Date.now()-I.hb[d].t < 13000;
@@ -507,6 +595,52 @@ $('t-run').addEventListener('change',e=>{ const t=e.target;
   if(t.dataset.ch){ setOvr(t.dataset.ch,{ch:t.value}); drawRun() }
   if(t.dataset.fudev){ setOvr(t.dataset.fudev,{dev:t.value}); drawRun() }
 });
+
+// ---- קונסולת מדריך: קשר חי וטלפון ----
+I.call=null;
+function insAudio(m,dev){ if(dev==='phone'&&!(I.call&&I.call.st==='active')) return;
+  if(m.ev==='end'){ endStream(m.sid); return } if(m.ev==='start') return; playChunk(m) }
+function insCall(m){
+  if(m.ev==='dial'){ if(I.call){ Net.pub('cl/phone',{cmd:'reject',cid:m.cid}); return }
+    I.call={cid:m.cid,who:m.to,st:'in'}; I.ring=ringLoop('soft'); sheet(true) }
+  else if(m.ev==='answer'){ I.call={cid:m.cid,who:m.who,st:'active',t0:Date.now()} ; if(I.sheetOpen) sheet(true) }
+  else if(m.ev==='end'||m.ev==='busy'){ if(I.call&&I.call.cid===m.cid){ I.ring&&I.ring(); I.ring=null; txStop(); I.call=null; if(m.ev==='busy') toast('הטלפון של החניכים תפוס'); else toast('השיחה הסתיימה',1500); sheet(false) } }
+  conDraw() }
+function conDraw(){ ['mil','civ','wave'].forEach(d=>{ const b=document.querySelector(`#con [data-cp="${d}"]`); if(!b) return;
+    b.classList.toggle('busy',!!I.ptt[d]); b.querySelector('small').textContent=I.ptt[d]?'החניך משדר':online(d)?'לחץ ודבר':'לא מחובר' });
+  const c=I.call, b=$('conPh'); b.classList.toggle('ringing',!!c&&c.st==='in'); b.classList.toggle('busy',!!c&&c.st==='active');
+  $('conPhS').textContent=!c?'חיוג / שיחות':c.st==='in'?'שיחה נכנסת':c.st==='outring'?'מצלצל…':'בשיחה' }
+function holdBtn(el,down,up){ el.addEventListener('pointerdown',e=>{ e.preventDefault(); try{el.setPointerCapture(e.pointerId)}catch(_){} down() });
+  ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>el.addEventListener(ev,()=>up())); el.addEventListener('contextmenu',e=>e.preventDefault()) }
+document.querySelectorAll('#con [data-cp]').forEach(b=>{ const d=b.dataset.cp; let on=false;
+  holdBtn(b,async()=>{ if(I.ptt[d]) return toast('החניך משדר כרגע'); if(I.call&&I.call.st==='active'&&MIC.tx) return; on=true; b.classList.add('down'); navigator.vibrate&&navigator.vibrate(30);
+      const ok=await txStart('au/dn/'+d,{snd:SET.dev[d]}); if(!ok||!on){ on=false; b.classList.remove('down'); txStop() } },
+    ()=>{ if(!on) return; on=false; b.classList.remove('down'); txStop() }) });
+$('conPh').addEventListener('click',()=>sheet(!I.sheetOpen));
+function sheet(open){ I.sheetOpen=open; const el=$('sheet'); el.classList.toggle('hide',!open); if(!open) return; const c=I.call; let h='';
+  if(!c){ h=`<div class="row" style="justify-content:space-between"><h3>חיוג לטלפון של החניכים</h3><button class="small" data-sh="x">סגור</button></div>
+    <p class="mu">בחרו בשם מי אתם מתקשרים. החניך יראה את השם על המסך. השיחה חיה: אתם שומעים אותו, ומדברים כשלוחצים "לחץ ודבר".</p>
+    <select id="lcWho">${Object.keys(CH0).map(k=>`<option>${esc(CH(k).n)}</option>`).join('')}</select>
+    <input id="lcFree" placeholder="או שם אחר (למשל: יוסי גל)" style="margin-top:8px">
+    <button class="send" data-sh="call" style="--c:var(--phone)">התקשר</button>`; }
+  else if(c.st==='in'){ h=`<h3>שיחה נכנסת מהחמ"ל</h3><p style="font-size:20px">מתקשרים אל: <b>${esc(c.who)}</b></p>
+    <div class="row" style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><button data-sh="rej" style="background:var(--bad);min-height:60px">דחה</button><button data-sh="ans" style="background:var(--ok);color:#03210d;min-height:60px;font-weight:700">ענה</button></div>`; }
+  else if(c.st==='outring'){ h=`<h3>מצלצל אצל החניכים…</h3><p>בשם: <b>${esc(c.who)}</b></p><button data-sh="hang" style="background:var(--bad);width:100%;min-height:56px">נתק</button>`; }
+  else { h=`<div class="row" style="justify-content:space-between"><h3>בשיחה · ${esc(c.who)}</h3><button class="small" data-sh="x">מזער</button></div>
+    <p class="mu">אתם שומעים את החניך. כדי לדבר – החזיקו את הכפתור.</p>
+    <button class="talk" id="talkBtn">לחץ ודבר</button>
+    <button data-sh="hang" style="background:var(--bad);width:100%;min-height:52px;margin-top:10px">נתק</button>`; }
+  el.innerHTML=h;
+  const tb=$('talkBtn'); if(tb){ let on=false; holdBtn(tb,async()=>{ on=true; tb.classList.add('down'); const ok=await txStart('au/dn/phone'); if(!ok||!on){ on=false; tb.classList.remove('down'); txStop() } },
+    ()=>{ if(!on) return; on=false; tb.classList.remove('down'); txStop() }) } }
+$('sheet').addEventListener('click',e=>{ const b=e.target.closest('[data-sh]'); if(!b) return; const a=b.dataset.sh, c=I.call;
+  if(a==='x') return sheet(false);
+  if(a==='call'){ if(!online('phone')) toast('שימו לב: הטלפון לא מחובר'); const who=$('lcFree').value.trim()||$('lcWho').value; const cid='L'+uid();
+    I.call={cid,who,st:'outring'}; Net.pub('cl/phone',{cmd:'ring',cid,who,snd:SET.dev.phone}); sheet(true); conDraw();
+    setTimeout(()=>{ if(I.call&&I.call.cid===cid&&I.call.st==='outring'){ I.call=null; toast('לא נענה'); sheet(false); conDraw() } },42000); return }
+  if(!c) return;
+  if(a==='ans'){ I.ring&&I.ring(); I.ring=null; Net.pub('cl/phone',{cmd:'answer',cid:c.cid}); c.st='active'; c.t0=Date.now(); sheet(true); conDraw(); return }
+  if(a==='rej'||a==='hang'){ I.ring&&I.ring(); I.ring=null; txStop(); Net.pub('cl/phone',{cmd:a==='rej'?'reject':'hang',cid:c.cid}); I.call=null; sheet(false); conDraw() } });
 
 // ---- חיבור מכשירים ----
 function drawLinks(){ const u=location.origin+location.pathname;
