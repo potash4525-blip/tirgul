@@ -241,7 +241,7 @@ h1,h2,h3{margin:0;line-height:1.1}
 <div id="toast" class="toast hide"></div>
 
 <script src="data.js"></script>
-<script src="instructors.js"></script>
+<script>document.write('<script src="instructors.js?v='+Date.now()+'"><\/script>')</script>
 <script src="mqtt.min.js" onerror="document.write('<script src=&quot;https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js&quot;><\/script>')"></script>
 <script>
 {
@@ -521,23 +521,46 @@ async function pinTry(){ const u=findH(await sha(PIN_S+$('pinIn').value.trim()))
   LS.set('cd_pin',$('pinRem').checked?u.h:null); $('pinBox').classList.add('hide'); login(u) }
 $('pinGo').addEventListener('click',pinTry);
 // ---- ניהול מדריכים (מנהל בלבד) ----
+const GH='https://api.github.com/repos/potash4525-blip/tirgul/contents/hazramot/instructors.js';
+const ghTok = () => LS.get('cd_gh',null);
+const ghH = t => ({Authorization:'Bearer '+t, Accept:'application/vnd.github+json'});
+async function ghTest(t){ try{ const r=await fetch(GH+'?ref=main',{headers:ghH(t),cache:'no-store'}); if(!r.ok) return false; const j=await r.json(); return !!j.sha }catch(e){ return false } }
+async function ghSave(){ const t=ghTok(); if(!t) return; toast('שומר ב-GitHub…');
+  try{ const g=await fetch(GH+'?ref=main',{headers:ghH(t),cache:'no-store'}); if(!g.ok) throw 0; const {sha:fsha}=await g.json();
+    const bytes=new TextEncoder().encode(fileText()); let bin=''; bytes.forEach(x=>bin+=String.fromCharCode(x));
+    const r=await fetch(GH,{method:'PUT',headers:Object.assign({'Content-Type':'application/json'},ghH(t)),body:JSON.stringify({message:'עדכון רשימת מדריכים',content:btoa(bin),sha:fsha,branch:'main'})});
+    if(!r.ok) throw r.status; INSTRUCTORS.length=0; LIST.forEach(x=>INSTRUCTORS.push(Object.assign({},x))); toast('נשמר. פעיל בכל הטלפונים בעוד דקה-שתיים',4000); drawAdm() }
+  catch(e){ toast(e===401||e===403?'אין הרשאה – חברו טוקן מחדש':'השמירה נכשלה – נסו שוב',5000) } }
 let NEWC = {};
 function fileText(){ return `// רשימת מדריכים. h = טביעה (hash) של הקוד – הקוד עצמו לא נשמר כאן.\n// admin:true = מנהל (רואה את לשונית "ניהול מדריכים").\n// את הקובץ הזה מעדכנים מתוך לשונית "ניהול מדריכים" באפליקציה.\nconst INSTRUCTORS = [\n${LIST.map(x=>`  { name: ${JSON.stringify(x.name)}, h: '${x.h}'${x.admin?', admin: true':''} }`).join(',\n')}\n];\n` }
 function drawAdm(){ const changed = JSON.stringify(LIST)!==JSON.stringify(INSTRUCTORS);
   $('t-adm').innerHTML = `<div class="card"><h3>מדריכים</h3><p class="mu">לכל מדריך קוד אישי משלו. הקוד מוצג רק פעם אחת, כשיוצרים אותו – רשמו אותו ושלחו למדריך.</p>
   ${LIST.map((x,i)=>`<div class="row" style="justify-content:space-between;padding:10px 0;border-top:1px solid var(--ln)"><div><b>${esc(x.name)}</b>${x.admin?' <span class="mu">· מנהל</span>':''}${NEWC[x.h]?`<div style="font-size:22px;letter-spacing:4px;color:var(--ok)">קוד: ${NEWC[x.h]}</div>`:''}</div>${x.admin&&LIST.filter(y=>y.admin).length===1?'':`<button class="small" data-del="${i}">הסרה</button>`}</div>`).join('')}
   <div class="row" style="margin-top:12px;flex-wrap:nowrap"><input id="admName" placeholder="שם המדריך החדש"><button id="admAdd" style="background:var(--ok);color:#03210d">הוסף</button></div></div>
-  ${changed?`<div class="card" style="border-color:#ffd68a"><h3 style="color:#ffd68a">צעד אחרון: שמירה ב-GitHub</h3>
-  <p>השינויים יחולו על כל המכשירים רק אחרי ששומרים את הקובץ:</p>
-  <p>1. לחצו "העתק קובץ".<br>2. פתחו את הקישור לעריכה ב-GitHub, מחקו את כל התוכן והדביקו.<br>3. לחצו "Commit changes". אחרי דקה-שתיים זה פעיל.</p>
-  <button id="admCopy" style="width:100%;margin:6px 0">העתק קובץ</button>
-  <a href="https://github.com/potash4525-blip/tirgul/edit/main/hazramot/instructors.js" style="display:block;text-align:center;padding:12px;border-radius:12px;background:var(--pn2);color:var(--ink)">עריכת הקובץ ב-GitHub</a>
-  <textarea readonly rows="6" style="direction:ltr;margin-top:8px;font-size:12px">${esc(fileText())}</textarea></div>`:''}`; }
+  <div class="card"><h3>שמירה אוטומטית ב-GitHub</h3>
+  ${ghTok()?`<p style="color:var(--ok)">מחובר. כל הוספה או הסרה נשמרת לבד, ופעילה בכל הטלפונים אחרי דקה-שתיים.</p>
+    ${changed?`<button id="admSave" style="width:100%;background:var(--ok);color:#03210d;font-weight:700">שמור עכשיו</button>`:''}
+    <button class="small" id="ghOff" style="margin-top:8px">ניתוק</button>`
+  :`<p class="mu">חיבור חד-פעמי: אחריו "הוסף" שומר לבד, בלי להיכנס ל-GitHub.</p>
+    <p>1. פתחו את <a style="color:var(--phone)" href="https://github.com/settings/personal-access-tokens/new">יצירת טוקן ב-GitHub</a>.<br>
+    2. שם: <b>hazramot</b>. תוקף: שנה.<br>
+    3. ב-Repository access בחרו <b>Only select repositories</b> ← <b>tirgul</b>.<br>
+    4. ב-Permissions ← Repository permissions ← <b>Contents</b>: בחרו <b>Read and write</b>.<br>
+    5. Generate token, העתיקו והדביקו כאן:</p>
+    <div class="row" style="flex-wrap:nowrap"><input id="ghIn" type="password" autocomplete="off" placeholder="github_pat_..." style="direction:ltr"><button id="ghSet" style="background:var(--ok);color:#03210d">חבר</button></div>
+    <p class="mu" style="font-size:13px">הטוקן נשמר רק בטלפון הזה. אל תשלחו אותו לאף אחד.</p>
+    ${changed?`<details style="margin-top:8px"><summary class="mu">או שמירה ידנית</summary><button id="admCopy" style="width:100%;margin:6px 0">העתק קובץ</button>
+    <a href="https://github.com/potash4525-blip/tirgul/edit/main/hazramot/instructors.js" style="color:var(--phone)">עריכת הקובץ ב-GitHub</a>, מחקו הכול, הדביקו ו-Commit changes.</details>`:''}`}
+  </div>`; }
 $('t-adm').addEventListener('click',async e=>{ const b=e.target.closest('button'); if(!b) return;
   if(b.id==='admAdd'){ const n=$('admName').value.trim(); if(!n) return toast('הקלידו שם');
     let code; do{ const r=new Uint32Array(1); crypto.getRandomValues(r); code=String(100000+r[0]%900000) }while(false);
-    const h=await sha(PIN_S+code); LIST.push({name:n,h}); NEWC[h]=code; drawAdm(); return }
-  if(b.dataset.del){ const x=LIST[+b.dataset.del]; if(x.h===I.me.h) return toast('אי אפשר להסיר את עצמך'); LIST.splice(+b.dataset.del,1); drawAdm(); return }
+    const h=await sha(PIN_S+code); LIST.push({name:n,h}); NEWC[h]=code; drawAdm(); if(ghTok()) ghSave(); return }
+  if(b.dataset.del){ const x=LIST[+b.dataset.del]; if(x.h===I.me.h) return toast('אי אפשר להסיר את עצמך'); LIST.splice(+b.dataset.del,1); drawAdm(); if(ghTok()) ghSave(); return }
+  if(b.id==='admSave') return ghSave();
+  if(b.id==='ghOff'){ LS.set('cd_gh',null); drawAdm(); return }
+  if(b.id==='ghSet'){ const t=$('ghIn').value.trim(); if(!t) return; b.disabled=true; const ok=await ghTest(t); b.disabled=false;
+    if(!ok) return toast('הטוקן לא עובד – בדקו שבחרתם tirgul והרשאת Contents: Read and write',6000); LS.set('cd_gh',t); toast('מחובר ל-GitHub'); drawAdm(); if(JSON.stringify(LIST)!==JSON.stringify(INSTRUCTORS)) ghSave(); return }
   if(b.id==='admCopy'){ try{ await navigator.clipboard.writeText(fileText()); toast('הועתק') }catch(_){ toast('סמנו את הטקסט למטה והעתיקו ידנית') } } });
 $('pinIn').addEventListener('keydown',e=>{ if(e.key==='Enter') pinTry() });
 $('newCode').addEventListener('click',()=>{ LS.set('cd_code',null); I.hb={}; startIns(); toast('נוצר קוד חדש – יש לחבר את המכשירים מחדש') });
