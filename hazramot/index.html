@@ -370,12 +370,15 @@ async function micInit(){ if(MIC.stream) return true;
   src.connect(pr); pr.connect(z); z.connect(a.destination); const ratio=a.sampleRate/8000;
   pr.onaudioprocess=e=>{ if(!MIC.tx) return; const d=e.inputBuffer.getChannelData(0);
     for(let i=0;i<d.length;i++){ MIC.sum+=d[i]; MIC.n++; MIC.acc++; if(MIC.acc>=ratio){ MIC.acc-=ratio; MIC.buf.push(MIC.sum/MIC.n); MIC.sum=0; MIC.n=0; if(MIC.buf.length>=800) micFlush() } } };
-  MIC.pr=pr; return true }
+  MIC.pr=pr; MIC.src=src; MIC.z=z; return true }
+// משחררים את המיקרופון כשלא משדרים – אחרת אנדרואיד חושב שיש "שיחה" וחוסם הקלטה בוואטסאפ ובאפליקציות אחרות
+function micRelease(){ if(MIC.tx||!MIC.stream) return; try{ MIC.stream.getTracks().forEach(t=>t.stop()); MIC.src.disconnect(); MIC.pr.disconnect(); MIC.z.disconnect(); MIC.pr.onaudioprocess=null }catch(e){} MIC.stream=null }
+document.addEventListener('visibilitychange',()=>{ if(document.hidden) micRelease() });
 function micFlush(){ if(!MIC.tx||!MIC.buf.length) return; const b=MIC.buf; MIC.buf=[]; let str=''; for(let i=0;i<b.length;i++) str+=String.fromCharCode(mulaw(b[i]*1.6));
   Net.pub(MIC.tx,{mid:MIC.sid+':'+MIC.seq,sid:MIC.sid,seq:MIC.seq++,d:btoa(str)},0) }
-async function txStart(topic,meta={}){ if(!(await micInit())) return false; if(MIC.tx) txStop();
+async function txStart(topic,meta={}){ clearTimeout(MIC.rt); if(!(await micInit())) return false; if(MIC.tx) txStop();
   MIC.tx=topic; MIC.sid=uid(); MIC.seq=0; MIC.buf=[]; MIC.sum=0; MIC.n=0; Net.pub(topic,Object.assign({mid:MIC.sid+':s',sid:MIC.sid,ev:'start'},meta)); return true }
-function txStop(){ if(!MIC.tx) return; micFlush(); Net.pub(MIC.tx,{mid:MIC.sid+':e',sid:MIC.sid,ev:'end',n:MIC.seq}); MIC.tx=null }
+function txStop(){ if(!MIC.tx) return; micFlush(); Net.pub(MIC.tx,{mid:MIC.sid+':e',sid:MIC.sid,ev:'end',n:MIC.seq}); MIC.tx=null; clearTimeout(MIC.rt); MIC.rt=setTimeout(micRelease, document.hidden?0:4000) }
 const PL={}, ENDED=new Set();
 function playChunk(m){ if(ENDED.has(m.sid)||!m.d) return; const a=audio(), now=a.currentTime; let p=PL[m.sid];
   if(!p){ const hp=a.createBiquadFilter(), lp=a.createBiquadFilter(), g=a.createGain(); hp.type='highpass'; hp.frequency.value=280; lp.type='lowpass'; lp.frequency.value=3400; g.gain.value=1.4;
@@ -403,7 +406,6 @@ async function joinDev(code,dev){
   const isPh = dev==='phone'; $('radioUI').classList.toggle('hide',isPh); $('phoneUI').classList.toggle('hide',!isPh);
   phState('idle'); radioState('idle');
   Net.on = { ['inj/'+dev]:m=>{ D.q.push(m); pump() }, ['ctl/'+dev]:m=>ctl(m), ['au/dn/'+dev]:m=>devAudio(m), ['cl/'+dev]:m=>devCall(m) };
-  micInit();
   Net.start(code,['inj/'+dev,'ctl/'+dev,'au/dn/'+dev,'cl/'+dev],n=>{ $('devConn').classList.toggle('ok',n>0); if(n>0) hb() });
   clearInterval(D.hbh); D.hbh=setInterval(hb,5000);
   try{ D.wl = await navigator.wakeLock?.request('screen') }catch(e){}
@@ -436,7 +438,7 @@ async function radioRx(m){
   if(!D.live) radioState('idle'); st(m.id,'done'); D.busy=false; pump();
 }
 function pttDown(e){ e.preventDefault(); if($('ptt').disabled) return; D.ptt=true; $('ptt').classList.add('down'); radioState('tx');
-  try{ $('ptt').setPointerCapture(e.pointerId) }catch(_){} navigator.vibrate&&navigator.vibrate(30); Net.pub('ptt',{dev:D.dev,on:1}); txStart('au/up/'+D.dev).then(()=>{ if(!D.ptt) txStop() }) }
+  try{ $('ptt').setPointerCapture(e.pointerId) }catch(_){} Net.pub('ptt',{dev:D.dev,on:1}); txStart('au/up/'+D.dev).then(ok=>{ if(!D.ptt) return txStop(); if(ok) navigator.vibrate&&navigator.vibrate(40) }) }
 function pttUp(){ if(!D.ptt) return; D.ptt=false; txStop(); $('ptt').classList.remove('down'); radioState('idle'); Net.pub('ptt',{dev:D.dev,on:0}); hb() }
 $('ptt').addEventListener('pointerdown',pttDown);
 ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>$('ptt').addEventListener(ev,pttUp));
@@ -510,7 +512,7 @@ function startIns(){
     ptt:(m)=>{ I.ptt[m.dev]=!!m.on; chips(); conDraw() },
     'au/up':(m,t)=>insAudio(m,t.split('/')[2]), cu:(m)=>insCall(m) };
   Net.start(I.code,['hb/+','st','ptt','au/up/+','cu'],n=>$('insConn').classList.toggle('ok',n>0));
-  $('con').classList.remove('hide'); conDraw(); micInit();
+  $('con').classList.remove('hide'); conDraw();
   clearInterval(I.ch); I.ch=setInterval(chips,3000);
   chips(); drawList(); drawLinks(); drawSet(); gen(); if(I.ex) drawRun();
 }
