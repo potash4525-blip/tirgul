@@ -39,6 +39,7 @@ h1,h2,h3{margin:0;line-height:1.1}
 #home .big{width:100%;min-height:64px;font-size:20px;font-weight:700;margin-top:14px}
 .dv{min-height:84px;border:2px solid transparent;font-size:18px;font-weight:700}
 .dv.on{border-color:currentColor;background:#0b100d}
+#devPick .dv[data-d=wa]{grid-column:1/-1;min-height:60px}
 .radar{width:150px;height:150px;margin:0 auto;border-radius:50%;border:2px solid #2f4a37;position:relative;overflow:hidden;background:repeating-radial-gradient(circle,#13221a 0 24px,#183026 25px 26px)}
 .radar::after{content:"";position:absolute;inset:0;background:conic-gradient(from 0deg,#4cd27a55,transparent 25%);animation:sw 3s linear infinite}
 @keyframes sw{to{transform:rotate(360deg)}}
@@ -54,6 +55,7 @@ h1,h2,h3{margin:0;line-height:1.1}
       <p class="mu" style="margin:6px 0 10px">הקלידו את קוד התרגיל מהמדריך ובחרו מה המכשיר הזה מדמה.</p>
       <input id="joinCode" inputmode="numeric" maxlength="5" placeholder="קוד תרגיל (5 ספרות)" style="text-align:center;font-size:24px;letter-spacing:6px">
       <div class="devs" id="devPick"></div>
+      <input id="waName" class="hide" placeholder="השם שלך (יופיע בוואטסאפ)" style="margin-top:10px">
       <button class="big" id="goDev">חבר מכשיר</button>
     </div>
   </div>
@@ -145,6 +147,7 @@ h1,h2,h3{margin:0;line-height:1.1}
 .inj .hd b{font-size:17px}
 .num{display:inline-grid;place-items:center;min-width:30px;height:30px;border-radius:8px;background:var(--c);color:#0b100d;font-weight:800;margin-inline-end:6px}
 .seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:10px 0}
+.seg.s5{grid-template-columns:repeat(5,minmax(0,1fr))}.seg.s5 button{font-size:12px;padding:2px}
 .seg button{min-height:38px;font-size:13px;padding:4px;border:1px solid var(--ln);background:#0b100d}
 .seg button.on{background:var(--c);color:#0b100d;border-color:var(--c);font-weight:700}
 .send{width:100%;min-height:52px;font-size:18px;font-weight:800;background:var(--c);color:#0b100d;margin-top:8px}
@@ -242,6 +245,38 @@ h1,h2,h3{margin:0;line-height:1.1}
   <div class="row" style="justify-content:center;margin-top:12px"><button id="pinCancel">ביטול</button><button id="pinGo" style="background:var(--ok);color:#06200f;font-weight:700">כניסה</button></div>
 </div></div>
 
+<style>
+:root{--wa:#25d366}
+#waFab{position:fixed;left:16px;bottom:calc(96px + env(safe-area-inset-bottom));z-index:33;width:60px;height:60px;border-radius:50%;background:var(--wa);color:#05230f;box-shadow:0 6px 20px #0008;display:grid;place-items:center;padding:0}
+#waFab svg{width:30px;height:30px}
+#waFab .bd{position:absolute;top:-4px;right:-4px;min-width:22px;height:22px;border-radius:11px;background:var(--bad);color:#fff;font-size:13px;font-weight:700;display:grid;place-items:center;padding:0 5px}
+#waWin{position:fixed;inset:0;z-index:45;background:#0b141a;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
+#waWin header{display:flex;align-items:center;gap:10px;background:#202c33;padding:8px 10px;min-height:58px}
+#waWin header .av{width:40px;height:40px;border-radius:50%;background:#2a3942;display:grid;place-items:center;font-weight:700;color:var(--wa)}
+#waWin header b{display:block;font-size:17px}
+#waWin header small{color:#8696a0;font-size:12px}
+#waList{flex:1;overflow-y:auto;padding:10px 12px;display:flex;flex-direction:column;gap:4px;background:#0b141a}
+.wm{max-width:82%;padding:6px 9px 4px;border-radius:9px;background:#202c33;align-self:flex-start;font-size:15.5px;line-height:1.4;word-wrap:break-word;white-space:pre-wrap}
+.wm.me{background:#005c4b;align-self:flex-end}
+.wm .nm{font-size:13px;font-weight:700;margin-bottom:1px}
+.wm .tm{float:left;font-size:11px;color:#ffffff99;margin:6px 8px 0 0}
+.wm img{display:block;max-width:100%;border-radius:6px;margin:2px 0}
+.wday{align-self:center;background:#182229;color:#8696a0;font-size:12px;padding:4px 10px;border-radius:8px;margin:6px 0}
+#waBar{display:flex;gap:6px;align-items:flex-end;padding:6px 8px calc(6px + env(safe-area-inset-bottom));background:#0b141a}
+#waBar textarea{flex:1;border-radius:22px;background:#2a3942;border:0;padding:11px 14px;max-height:120px;resize:none;font-size:16px}
+#waBar .ib{width:46px;height:46px;min-height:46px;border-radius:50%;padding:0;display:grid;place-items:center;background:#2a3942;flex:none}
+#waBar .snd{background:var(--wa);color:#05230f}
+#waAs{background:#202c33;padding:6px 10px;display:flex;gap:6px;align-items:center;font-size:13px;color:#8696a0}
+#waAs select,#waAs input{padding:6px 8px;font-size:14px;background:#2a3942;border:0}
+</style>
+<button id="waFab" class="hide" aria-label="וואטסאפ"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2c-1.5 0-3-.4-4.3-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5c-.2 0-.4.1-.7.3-.2.3-.9.9-.9 2.2s.9 2.5 1 2.7c.1.2 1.8 2.8 4.4 3.9 1.6.7 2.3.8 3.1.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3Z"/></svg><span class="bd hide" id="waBadge">0</span></button>
+<div id="waWin" class="hide">
+  <header><button id="waBack" class="small" style="background:none;font-size:22px;padding:4px 8px">→</button><div class="av">ח</div><div style="flex:1"><b>קבוצת חמ"ל – תרגיל</b><small id="waSub">מחובר</small></div><button id="waExit" class="small hide">יציאה</button></header>
+  <div id="waList"></div>
+  <div id="waAs" class="hide">שליחה בשם: <select id="waAsSel"></select><input id="waAsFree" placeholder="או שם אחר"></div>
+  <div id="waBar"><label class="ib" style="cursor:pointer" aria-label="תמונה"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M21 19V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14c0 1.1.9 2 2 2h14a2 2 0 0 0 2-2ZM8.5 13.5l2.5 3 3.5-4.5 4.5 6H5l3.5-4.5Z"/></svg><input type="file" id="waImg" accept="image/*" class="hide"></label>
+    <textarea id="waIn" rows="1" placeholder="הודעה"></textarea><button class="ib snd" id="waSend" aria-label="שלח"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" style="transform:scaleX(-1)"><path d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg></button></div>
+</div>
 <div id="toast" class="toast hide"></div>
 
 <script src="data.js"></script>
@@ -253,6 +288,8 @@ h1,h2,h3{margin:0;line-height:1.1}
 // ---------- קבועים ----------
 const DEV = { phone:{n:'טלפון'}, mil:{n:'קשר צבאי'}, civ:{n:'קשר אזרחי'}, wave:{n:'Wave'} };
 const DK = Object.keys(DEV);
+const SEG = DK.concat('wa');
+const DN = d => d==='wa'?'וואטסאפ':DEV[d].n;
 const CH0 = {
   rb:{n:'רבש"ץ',g:'m',p:0.85,r:1.05,d:'civ'}, kv:{n:'כוח בשטח',g:'m',p:1.0,r:1.15,d:'civ'},
   sg:{n:'ש"ג',g:'m',p:0.95,r:1.0,d:'civ'}, tz:{n:'תצפית',g:'f',p:1.15,r:1.05,d:'mil'},
@@ -390,12 +427,56 @@ function endStream(sid,cb){ ENDED.add(sid); const p=PL[sid], a=audio(); const w=
   setTimeout(()=>{ delete PL[sid]; cb&&cb() }, w*1000+80) }
 function ringback(){ const go=()=>{ tone(425,audio().currentTime+0.05,1,'sine',0.14) }; go(); const h=setInterval(go,4000); return ()=>clearInterval(h) }
 
+// ================= וואטסאפ מדומה =================
+const WA = { log:[], me:null, name:'', ins:false, open:false, unread:0, solo:false };
+function waSetup(name,ins){ WA.name=name; WA.ins=ins; WA.me=LS.get('cd_wa_id',null)||uid(); LS.set('cd_wa_id',WA.me); WA.log=[]; WA.unread=0;
+  if(ins){ WA.log=LS.get('cd_wa_log_'+I.code,[]);
+    $('waAs').classList.remove('hide'); $('waAsSel').innerHTML=`<option value="">${esc(name)} (מדריך)</option>`+Object.keys(CH0).map(k=>`<option>${esc(CH(k).n)}</option>`).join('') }
+  $('waFab').classList.remove('hide'); $('waFab').style.bottom = ins?'':'calc(84px + env(safe-area-inset-bottom))'; waDraw(); waBadge() }
+const waSubs = () => WA.ins?['wa/m','wa/hi']:['wa/m','wa/h/'+WA.me];
+function waHandlers(){ const h={ 'wa/m':m=>waRecv(m) };
+  if(WA.ins) h['wa/hi']=m=>{ Net.pub('wa/h/'+m.cid,{list:WA.log.slice(-60)}) };
+  else h['wa/h/'+WA.me]=m=>{ (m.list||[]).forEach(x=>{ if(!WA.log.find(y=>y.mid===x.mid)) WA.log.push(x) }); WA.log.sort((a,b)=>a.t-b.t); waDraw() };
+  return h }
+function waHello(){ if(!WA.ins) Net.pub('wa/hi',{cid:WA.me}) }
+function waRecv(m){ if(WA.log.find(x=>x.mid===m.mid)) return; WA.log.push(m); if(WA.log.length>300) WA.log=WA.log.slice(-300);
+  if(WA.ins) LS.set('cd_wa_log_'+I.code,WA.log.slice(-120));
+  if(m.from!==WA.me){ if(!WA.open){ WA.unread++; waBadge() } try{ const a=audio(),t=a.currentTime+0.02; tone(1050,t,0.07,'sine',0.18); tone(1400,t+0.09,0.09,'sine',0.18) }catch(e){} navigator.vibrate&&navigator.vibrate(60) }
+  waDraw() }
+function waPost(text,img,asName){ text=(text||'').trim(); if(!text&&!img) return false;
+  const m={mid:uid(),from:WA.me,name:asName||WA.name,text,img:img||null,t:Date.now()}; Net.seen.add(m.mid); waRecv(m); return Net.pub('wa/m',m) }
+const waCol = n => { let h=0; for(const c of String(n)) h=(h*31+c.charCodeAt(0))>>>0; return ['#53bdeb','#f15c6d','#ffbc38','#a5b337','#ff72a1','#06cf9c','#c68aff','#fc9775'][h%8] };
+function waDraw(){ const L=$('waList'); if(!L) return; let last='';
+  L.innerHTML = WA.log.map(m=>{ const d=new Date(m.t).toLocaleDateString('he-IL'); const day=d!==last?`<div class="wday">${esc(d)}</div>`:''; last=d; const me=m.from===WA.me;
+    const img = typeof m.img==='string'&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(m.img)?`<img src="${m.img}" alt="">`:'';
+    return day+`<div class="wm ${me?'me':''}">${!me||WA.ins?`<div class="nm" style="color:${waCol(m.name)}">${esc(m.name)}</div>`:''}${img}${esc(m.text)}<span class="tm">${hm(m.t)}${me?' ✓✓':''}</span></div>` }).join('')
+    || '<div class="wday">אין עדיין הודעות בקבוצה</div>';
+  if(WA.open) L.scrollTop=L.scrollHeight }
+function waBadge(){ const b=$('waBadge'); b.textContent=WA.unread; b.classList.toggle('hide',!WA.unread) }
+function waOpen(o){ WA.open=o; $('waWin').classList.toggle('hide',!o); if(o){ WA.unread=0; waBadge(); waDraw(); $('waList').scrollTop=1e9 } }
+$('waFab').addEventListener('click',()=>{ audio(); waOpen(true) });
+$('waBack').addEventListener('click',()=>{ if(WA.solo) return; waOpen(false) });
+$('waExit').addEventListener('click',()=>{ Net.stop(); location.href=location.pathname });
+const waAs = () => WA.ins ? ($('waAsFree').value.trim()||$('waAsSel').value||'') : '';
+function waSendNow(){ const t=$('waIn').value; if(!t.trim()) return; waPost(t,null,waAs()); $('waIn').value=''; $('waIn').style.height='' }
+$('waSend').addEventListener('click',waSendNow);
+$('waIn').addEventListener('input',e=>{ const t=e.target; t.style.height=''; t.style.height=Math.min(120,t.scrollHeight)+'px' });
+$('waImg').addEventListener('change',async e=>{ const f=e.target.files[0]; e.target.value=''; if(!f) return;
+  try{ const url=URL.createObjectURL(f); const im=new Image(); await new Promise((r,j)=>{im.onload=r;im.onerror=j;im.src=url});
+    const sc=Math.min(1,900/Math.max(im.width,im.height)); const c=document.createElement('canvas'); c.width=Math.round(im.width*sc); c.height=Math.round(im.height*sc);
+    c.getContext('2d').drawImage(im,0,0,c.width,c.height); let d=c.toDataURL('image/jpeg',0.6); if(d.length>350000) d=c.toDataURL('image/jpeg',0.4);
+    URL.revokeObjectURL(url); waPost($('waIn').value,d,waAs()); $('waIn').value='' }catch(err){ toast('לא ניתן לשלוח את התמונה') } });
+function joinWa(code,name){ audio(); show('dev'); $('dev').style.setProperty('--c','var(--wa)'); $('devName').textContent='וואטסאפ'; $('devCode').textContent=code;
+  $('radioUI').classList.add('hide'); $('phoneUI').classList.add('hide'); document.querySelector('#dev .devfoot').classList.add('hide');
+  waSetup(name,false); WA.solo=true; $('waFab').classList.add('hide'); $('waBack').classList.add('hide'); $('waExit').classList.remove('hide'); $('waSub').textContent=name;
+  Net.on = waHandlers(); Net.start(code,waSubs(),n=>{ $('waSub').textContent=n>0?name+' · מחובר':'מתחבר…'; if(n>0) waHello() }); waOpen(true) }
+
 // ================= מכשיר =================
 let D = { dev:null, code:'', q:[], busy:false, ring:null, call:null, tr:false, ptt:false };
 let pick = 'civ';
-function drawDevPick(){ $('devPick').innerHTML = DK.map(k=>`<button class="dv ${k===pick?'on':''}" data-d="${k}" style="color:${cssDev(k)}">${DEV[k].n}</button>`).join('') }
+function drawDevPick(){ $('devPick').innerHTML = SEG.map(k=>`<button class="dv ${k===pick?'on':''}" data-d="${k}" style="color:${cssDev(k)}">${k==='wa'?'וואטסאפ בלבד (בלי מכשיר)':DEV[k].n}</button>`).join(''); $('waName').classList.toggle('hide',pick!=='wa'); if(pick==='wa'&&!$('waName').value) $('waName').value=LS.get('cd_wa_name','')||'' }
 $('devPick').addEventListener('click',e=>{const b=e.target.closest('[data-d]'); if(b){pick=b.dataset.d; drawDevPick()}});
-$('goDev').addEventListener('click',()=>{ const c=$('joinCode').value.trim(); if(!/^\d{5}$/.test(c)) return toast('קוד בן 5 ספרות'); joinDev(c,pick) });
+$('goDev').addEventListener('click',()=>{ const c=$('joinCode').value.trim(); if(!/^\d{5}$/.test(c)) return toast('קוד בן 5 ספרות'); if(pick==='wa'){ const n=$('waName').value.trim(); if(!n) return toast('כתבו את השם שלכם'); LS.set('cd_wa_name',n); return joinWa(c,n) } joinDev(c,pick) });
 
 async function joinDev(code,dev){
   audio(); SPK.stop=false;
@@ -405,8 +486,9 @@ async function joinDev(code,dev){
   show('dev'); $('dev').style.setProperty('--c',cssDev(dev)); $('devName').textContent=DEV[dev].n; $('devCode').textContent=code;
   const isPh = dev==='phone'; $('radioUI').classList.toggle('hide',isPh); $('phoneUI').classList.toggle('hide',!isPh);
   phState('idle'); radioState('idle');
-  Net.on = { ['inj/'+dev]:m=>{ D.q.push(m); pump() }, ['ctl/'+dev]:m=>ctl(m), ['au/dn/'+dev]:m=>devAudio(m), ['cl/'+dev]:m=>devCall(m) };
-  Net.start(code,['inj/'+dev,'ctl/'+dev,'au/dn/'+dev,'cl/'+dev],n=>{ $('devConn').classList.toggle('ok',n>0); if(n>0) hb() });
+  waSetup('חמ"ל ('+DEV[dev].n+')',false);
+  Net.on = Object.assign({ ['inj/'+dev]:m=>{ D.q.push(m); pump() }, ['ctl/'+dev]:m=>ctl(m), ['au/dn/'+dev]:m=>devAudio(m), ['cl/'+dev]:m=>devCall(m) }, waHandlers());
+  Net.start(code,['inj/'+dev,'ctl/'+dev,'au/dn/'+dev,'cl/'+dev].concat(waSubs()),n=>{ $('devConn').classList.toggle('ok',n>0); if(n>0){ hb(); waHello() } });
   clearInterval(D.hbh); D.hbh=setInterval(hb,5000);
   try{ D.wl = await navigator.wakeLock?.request('screen') }catch(e){}
   setTimeout(()=>{ loadVoices(); if('speechSynthesis' in window && !VOICES.length) toast('לא נמצא קול עברי במכשיר. התקינו "Google Text-to-Speech" ועברית בהגדרות.',6000) },1500);
@@ -511,7 +593,8 @@ function startIns(){
   Net.on = { hb:(m)=>{ I.hb[m.dev]={t:Date.now(),s:m.s}; chips() }, st:(m)=>{ (I.st[m.id]=I.st[m.id]||{log:[]}).log.push([m.s,Date.now()]); I.hb[m.dev]={t:Date.now(),s:m.s==='ringing'?'ring':m.s==='answered'||m.s==='playing'&&m.dev==='phone'?'call':m.s==='playing'?'rx':'idle'}; chips(); stLine(m.id) },
     ptt:(m)=>{ I.ptt[m.dev]=!!m.on; chips(); conDraw() },
     'au/up':(m,t)=>insAudio(m,t.split('/')[2]), cu:(m)=>insCall(m) };
-  Net.start(I.code,['hb/+','st','ptt','au/up/+','cu'],n=>$('insConn').classList.toggle('ok',n>0));
+  waSetup((I.me&&I.me.name)||'מדריך',true); Object.assign(Net.on, waHandlers());
+  Net.start(I.code,['hb/+','st','ptt','au/up/+','cu'].concat(waSubs()),n=>$('insConn').classList.toggle('ok',n>0));
   $('con').classList.remove('hide'); conDraw();
   clearInterval(I.ch); I.ch=setInterval(chips,3000);
   chips(); drawList(); drawLinks(); drawSet(); gen(); if(I.ex) drawRun();
@@ -595,16 +678,16 @@ function selfHtml(at){ if(I.selfAt!==String(at)) return `<button class="selfbtn"
     <textarea id="sfT" rows="3" placeholder="מה להקריא? לדוגמה: חמ&quot;ל, כאן ש&quot;ג. רכב חשוד ליד השער.">${esc(f.t)}</textarea>
     <div class="row" style="margin-top:6px;display:grid;grid-template-columns:1fr 1fr;gap:6px"><select id="sfC">${chO}</select><input id="sfW" placeholder="שם המתקשר (לא חובה)" value="${esc(f.who)}"></div>
     <div class="seglab">לאן להזרים:</div>
-    <div class="seg">${DK.map(dd=>`<button data-sfd="${dd}" class="${dd===f.dev?'on':''}">${DEV[dd].n}</button>`).join('')}</div>
+    <div class="seg s5">${SEG.map(dd=>`<button data-sfd="${dd}" class="${dd===f.dev?'on':''}">${DN(dd)}</button>`).join('')}</div>
     <div class="row" style="display:grid;grid-template-columns:auto 1fr;gap:6px"><input id="sfP" type="number" inputmode="numeric" placeholder="%" style="width:80px"><button class="small" data-sf="res">מילוי: מצב תושבים</button></div>
-    <button class="send" data-sf="go">הזרם ל${DEV[f.dev].n}</button><div class="st" id="st-free"></div></div>` }
+    <button class="send" data-sf="go">הזרם ל${DN(f.dev)}</button><div class="st" id="st-free"></div></div>` }
 function drawRun(){
   const e=exData(I.ex); const R=RES[I.ex]||{};
   const ok=Object.values(R).filter(v=>v===1).length, bad=Object.values(R).filter(v=>v===-1).length;
   const chOpts = sel => Object.keys(CH0).map(k=>`<option value="${k}" ${k===sel?'selected':''}>${esc(CH(k).n)}</option>`).join('');
   const devOpts = sel => DK.map(k=>`<option value="${k}" ${k===sel?'selected':''}>${DEV[k].n}</option>`).join('');
   const fuHtml = (key,arr,pdev,pch) => (arr||[]).map((f,j)=>{ const d=f.dev||(f.ch===pch?pdev:CH(f.ch).d);
-    return `<div class="fu" style="--c:${cssDev(d)}"><button data-send="${key}:${j}">הזרם: ${esc(f.l)} <span class="mu">(${esc(CH(f.ch).n)} · ${DEV[d].n})</span></button></div><div class="seg mini" style="--c:${cssDev(d)}">${DK.map(dd=>`<button data-fud="${key}:${j}" data-v="${dd}" class="${dd===d?'on':''}">${DEV[dd].n}</button>`).join('')}</div><div class="st" id="st-${I.ex}:${key}:${j}"></div>` }).join('');
+    return `<div class="fu" style="--c:${cssDev(d)}"><button data-send="${key}:${j}">הזרם: ${esc(f.l)} <span class="mu">(${esc(CH(f.ch).n)} · ${DN(d)})</span></button></div><div class="seg mini s5" style="--c:${cssDev(d)}">${SEG.map(dd=>`<button data-fud="${key}:${j}" data-v="${dd}" class="${dd===d?'on':''}">${DN(dd)}</button>`).join('')}</div><div class="st" id="st-${I.ex}:${key}:${j}"></div>` }).join('');
   const op=e.open, opd=op.fu&&op.fu[0]?(op.fu[0].dev||CH(op.fu[0].ch).d):'mil';
   let h = `<div class="row" style="justify-content:space-between;margin-top:8px"><h2 style="font-size:22px">${esc(e.title)}</h2>
     <div class="row"><span class="score">✓ ${ok} · ✗ ${bad}</span><button class="small" id="resetRun">איפוס</button></div></div>
@@ -616,15 +699,15 @@ function drawRun(){
       <div class="hd"><div><span class="num">${i+1}</span><b>${esc(x.s||CH(x.ch).n)}</b>${x.who?` <span class="mu">· ${esc(x.who)}</span>`:''}</div>
       <select data-ch="${k}" style="width:auto;font-size:13px;padding:6px">${chOpts(x.ch)}</select></div>
       <div class="seglab">לאן להזרים:</div>
-      <div class="seg">${DK.map(dd=>`<button data-dev="${k}" data-v="${dd}" class="${dd===d?'on':''}">${DEV[dd].n}</button>`).join('')}</div>
+      <div class="seg s5">${SEG.map(dd=>`<button data-dev="${k}" data-v="${dd}" class="${dd===d?'on':''}">${DN(dd)}</button>`).join('')}</div>
       <textarea data-t="${k}" rows="3">${esc(x.t)}</textarea>
-      <button class="send" data-send="${k}">הזרם ל${DEV[d].n}</button>
+      <button class="send" data-send="${k}">הזרם ל${DN(d)}</button>
       <div class="st" id="st-${I.ex}:${i}:m"></div>
       ${x.note?`<div class="note">${esc(x.note)}</div>`:''}
       ${fuHtml(k,x.fu,d,x.ch)}
       <div class="ach"><div class="lab">הישג נדרש</div>${esc(x.a||'')}${achBtns(k,R)}</div>
       ${d==='phone'?`<div class="row" style="margin-top:10px;justify-content:space-between"><label class="mu" style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-hang="${k}" ${x.hang?'checked':''} style="width:auto"> ניתוק אוטומטי אחרי ההקראה</label><button class="small" data-hangup="1" style="background:var(--bad)">נתק שיחה</button></div>`
-        :`<div class="row" style="margin-top:8px"><button class="small" data-stop="${d}">עצור את ה${DEV[d].n}</button></div>`}</div>${selfHtml(i)}` });
+        :d==='wa'?'':`<div class="row" style="margin-top:8px"><button class="small" data-stop="${d}">עצור את ה${DEV[d].n}</button></div>`}</div>${selfHtml(i)}` });
   h += `<p class="mu" style="text-align:center;margin:30px 0">סוף תרגיל</p>`;
   $('t-run').innerHTML = h; Object.keys(I.st).forEach(stLine);
 }
@@ -641,7 +724,8 @@ function send(key){
   const msg = { id:sid, pid:`${I.ex}:${i}`, fu:f!=null, dev, text:item.t, who:item.who||(f!=null&&item.ch!==base.ch?c.n:base.who)||c.n, v:{g:c.g,p:c.p,r:c.r}, snd:SET.dev[dev], hang:!!item.hang };
   out(msg, sid);
 }
-function out(msg,sid){ if(!online(msg.dev)) toast(`שימו לב: ה${DEV[msg.dev].n} לא מחובר`);
+function out(msg,sid){ if(msg.dev==='wa'){ const ok=waPost(msg.text,null,msg.who); I.st[sid]={log:[[ok?'נשלח לוואטסאפ':'אין חיבור לשרת',Date.now()]]}; stLine(sid); return }
+  if(!online(msg.dev)) toast(`שימו לב: ה${DEV[msg.dev].n} לא מחובר`);
   const ok = Net.pub('inj/'+msg.dev,msg); I.st[sid]={log:[[ok?'נשלח':'אין חיבור לשרת',Date.now()]]}; stLine(sid) }
 $('t-run').addEventListener('click',e=>{ const t=e.target.closest('button'); if(!t) return;
   if(t.dataset.send){ send(t.dataset.send); return }
@@ -717,7 +801,9 @@ $('sheet').addEventListener('click',e=>{ const b=e.target.closest('[data-sh]'); 
 function drawLinks(){ const u=location.origin+location.pathname;
   $('linkRows').innerHTML = DK.map(d=>{ const l=`${u}?c=${I.code}&d=${d}`; return `<div class="card" style="border-inline-start:6px solid ${cssDev(d)};margin:8px 0">
     <b>${DEV[d].n}</b><div class="mu" style="direction:ltr;text-align:left;overflow-wrap:anywhere;font-size:13px">${esc(l)}</div>
-    <div class="row"><button class="small" data-cp="${esc(l)}">העתק קישור</button><button class="small" data-sh="${esc(l)}" data-n="${DEV[d].n}">שיתוף</button><button class="small" data-tst="${d}">בדיקת קול במכשיר</button></div></div>` }).join('') }
+    <div class="row"><button class="small" data-cp="${esc(l)}">העתק קישור</button><button class="small" data-sh="${esc(l)}" data-n="${DEV[d].n}">שיתוף</button><button class="small" data-tst="${d}">בדיקת קול במכשיר</button></div></div>` }).join('')
+    + (()=>{ const l=`${u}?c=${I.code}&d=wa`; return `<div class="card" style="border-inline-start:6px solid var(--wa);margin:8px 0"><b>וואטסאפ בלבד</b><div class="mu">לכל מי שרק צריך להיות בקבוצת הוואטסאפ של התרגיל, בלי מכשיר. כל אחד נכנס עם השם שלו.</div><div class="mu" style="direction:ltr;text-align:left;overflow-wrap:anywhere;font-size:13px">${esc(l)}</div>
+    <div class="row"><button class="small" data-cp="${esc(l)}">העתק קישור</button><button class="small" data-sh="${esc(l)}" data-n="וואטסאפ">שיתוף</button></div></div>` })() }
 $('linkRows').addEventListener('click',async e=>{ const b=e.target.closest('button'); if(!b) return;
   if(b.dataset.cp){ try{ await navigator.clipboard.writeText(b.dataset.cp); toast('הקישור הועתק') }catch(_){ toast('לא ניתן להעתיק – סמנו את הקישור ידנית') } }
   if(b.dataset.sh){ if(navigator.share){ try{ await navigator.share({title:'הזרמות חמ"ל – '+b.dataset.n,text:`מכשיר ${b.dataset.n} לתרגול. קוד ${I.code}`,url:b.dataset.sh}) }catch(_){} } else toast('שיתוף לא נתמך – השתמשו בהעתקה') }
@@ -788,7 +874,7 @@ $('expBtn').addEventListener('click',()=>{ const data={exercises:allEx().map(e=>
 // ---------- הפעלה ----------
 drawDevPick();
 const qp = new URLSearchParams(location.search);
-if(qp.get('c') && DEV[qp.get('d')]){ $('joinCode').value=qp.get('c'); pick=qp.get('d'); drawDevPick(); $('goDev').textContent='התחל – '+DEV[pick].n }
+if(qp.get('c') && (DEV[qp.get('d')]||qp.get('d')==='wa')){ $('joinCode').value=qp.get('c'); pick=qp.get('d'); drawDevPick(); $('goDev').textContent='התחל – '+DN(pick) }
 }
 </script>
 </body>
