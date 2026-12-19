@@ -434,6 +434,33 @@ function endStream(sid,cb){ ENDED.add(sid); const p=PL[sid], a=audio(); const w=
   setTimeout(()=>{ delete PL[sid]; cb&&cb() }, w*1000+80) }
 function ringback(){ const go=()=>{ tone(425,audio().currentTime+0.05,1,'sine',0.14) }; go(); const h=setInterval(go,4000); return ()=>clearInterval(h) }
 
+// ================= קולות Google Cloud =================
+const GV = [['he-IL-Wavenet-D','גבר 1 (WaveNet)'],['he-IL-Wavenet-B','גבר 2 (WaveNet)'],['he-IL-Wavenet-A','אישה 1 (WaveNet)'],['he-IL-Wavenet-C','אישה 2 (WaveNet)'],
+  ['he-IL-Chirp3-HD-Charon','גבר – Charon (HD)'],['he-IL-Chirp3-HD-Orus','גבר – Orus (HD)'],['he-IL-Chirp3-HD-Fenrir','גבר – Fenrir (HD)'],['he-IL-Chirp3-HD-Puck','גבר – Puck (HD)'],
+  ['he-IL-Chirp3-HD-Kore','אישה – Kore (HD)'],['he-IL-Chirp3-HD-Leda','אישה – Leda (HD)'],['he-IL-Chirp3-HD-Aoede','אישה – Aoede (HD)'],['he-IL-Chirp3-HD-Despina','אישה – Despina (HD)']];
+const GV0 = { rb:'he-IL-Wavenet-D', kv:'he-IL-Wavenet-B', sg:'he-IL-Wavenet-B', pl:'he-IL-Wavenet-D', hg:'he-IL-Wavenet-A', tz:'he-IL-Wavenet-C',
+  mk:'he-IL-Wavenet-A', cx:'he-IL-Wavenet-C', tm:'he-IL-Wavenet-B', tf:'he-IL-Wavenet-A', gn:'he-IL-Wavenet-C', ag:'he-IL-Wavenet-D' };
+const gKey = () => LS.get('cd_gkey',null);
+const gvOf = k => (SET.ch[k]&&SET.ch[k].gv) || GV0[k] || (CH(k).g==='f'?'he-IL-Wavenet-A':'he-IL-Wavenet-D');
+const GCACHE = new Map();
+async function gSynth(text,ck){ const key=gKey(); if(!key) return null; const c=CH(ck), name=gvOf(ck), hd=/Chirp3/.test(name);
+  const ac={audioEncoding:'MP3',sampleRateHertz:22050,speakingRate:Math.max(0.7,Math.min(1.4,c.r||1))};
+  if(!hd) ac.pitch=Math.max(-6,Math.min(6,Math.round(((c.p||1)-1)*8)));
+  const id=name+'|'+JSON.stringify(ac)+'|'+text; if(GCACHE.has(id)) return GCACHE.get(id);
+  const r=await fetch('https://texttospeech.googleapis.com/v1/text:synthesize?key='+encodeURIComponent(key),{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({input:{text},voice:{languageCode:'he-IL',name},audioConfig:ac})});
+  if(!r.ok){ let msg=''; try{ msg=(await r.json()).error.message }catch(e){} throw new Error(r.status+' '+msg) }
+  const j=await r.json(); GCACHE.set(id,j.audioContent); if(GCACHE.size>400) GCACHE.delete(GCACHE.keys().next().value); return j.audioContent }
+// השמעת קובץ שמע (base64) במכשיר, דרך פילטר קשר/טלפון
+let CUR=null;
+async function playB64(b64){ const a=audio(); const bin=atob(b64), u8=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u8[i]=bin.charCodeAt(i);
+  const buf=await a.decodeAudioData(u8.buffer); if(SPK.stop) return;
+  const s=a.createBufferSource(), hp=a.createBiquadFilter(), lp=a.createBiquadFilter(); hp.type='highpass'; hp.frequency.value=250; lp.type='lowpass'; lp.frequency.value=3600;
+  s.buffer=buf; s.connect(hp); hp.connect(lp); lp.connect(MASTER); CUR=s;
+  await new Promise(res=>{ s.onended=res; s.start(); setTimeout(res,buf.duration*1000+800) }); CUR=null }
+function stopPlay(){ try{ CUR&&CUR.stop() }catch(e){} CUR=null }
+async function say(m){ if(m.audio){ try{ await playB64(m.audio); return }catch(e){} } await speak(m.text,m.v) }
+
 // ================= וואטסאפ מדומה =================
 const WA = { log:[], me:null, name:'', ins:false, open:false, unread:0, solo:false };
 function waSetup(name,ins){ WA.name=name; WA.ins=ins; WA.me=LS.get('cd_wa_id',null)||uid(); LS.set('cd_wa_id',WA.me); WA.log=[]; WA.unread=0;
@@ -502,7 +529,7 @@ async function joinDev(code,dev){
 }
 function hb(){ Net.pub('hb/'+D.dev,{dev:D.dev,s:D.state||'idle',t:Date.now(),mid:uid()}) }
 function st(id,s){ Net.pub('st',{id,dev:D.dev,s}); hb() }
-function ctl(m){ if(m.cmd==='stop'){ SPK.stop=true; speechSynthesis.cancel(); D.q=[]; if(D.ring){D.ring();D.ring=null} if(D.call) endCall(true); radioState('idle'); D.busy=false; setTimeout(()=>SPK.stop=false,300) }
+function ctl(m){ if(m.cmd==='stop'){ SPK.stop=true; speechSynthesis.cancel(); stopPlay(); D.q=[]; if(D.ring){D.ring();D.ring=null} if(D.call) endCall(true); radioState('idle'); D.busy=false; setTimeout(()=>SPK.stop=false,300) }
   if(m.cmd==='test') test() }
 async function test(){ if(D.dev==='phone'){ const s=ringLoop(SET.dev.phone.ring); await wait(2200); s() } else { await wait(playFx(SET.dev[D.dev]?.start||'beep')*1000) }
   await speak('בדיקה, בדיקה. שומעים אותי?',{g:'m',p:1,r:1}) }
@@ -522,7 +549,7 @@ async function radioRx(m){
   if(D.ptt){ pttUp() } radioState('rx', m.who||''); st(m.id,'playing');
   $('trR').textContent = m.text;
   await wait(playFx(s.start)*1000+60);
-  const stopN = noiseBed(s.noise); await speak(m.text,m.v); stopN();
+  const stopN = noiseBed(s.noise); await say(m); stopN();
   await wait(playFx(s.end)*1000+80);
   if(!D.live) radioState('idle'); st(m.id,'done'); D.busy=false; pump();
 }
@@ -546,9 +573,9 @@ function callUp(c){ c.answered=true; c.t0=Date.now(); phState('call'); D.state='
 $('ansBtn').addEventListener('click',async()=>{ const c=D.call; if(!c||c.answered) return; clearTimeout(c.to); D.ring&&D.ring(); D.ring=null;
   callUp(c); Net.pub('cu',{ev:'answer',cid:c.cid,who:c.m.who}); if(c.m.live) return; st(c.m.id,'answered'); await wait(600); inCallSay(c.m) });
 $('decBtn').addEventListener('click',()=>{ const c=D.call; if(!c) return; clearTimeout(c.to); D.ring&&D.ring(); D.ring=null; if(!c.m.live) st(c.m.id,'declined'); endCall(true) });
-$('hangBtn').addEventListener('click',()=>{ SPK.stop=true; speechSynthesis.cancel(); setTimeout(()=>SPK.stop=false,200); if(D.call&&D.call.m&&!D.call.m.live) st(D.call.m.id,'hungup'); endCall(true) });
+$('hangBtn').addEventListener('click',()=>{ SPK.stop=true; speechSynthesis.cancel(); stopPlay(); setTimeout(()=>SPK.stop=false,200); if(D.call&&D.call.m&&!D.call.m.live) st(D.call.m.id,'hungup'); endCall(true) });
 async function inCallSay(m){ const c=D.call; if(!c) return; c.speaking=true; $('trP').textContent=m.text; if(m.id!==c.m.id) st(m.id,'playing');
-  const stopN=noiseBed((m.snd||SET.dev.phone).noise); await speak(m.text,m.v); stopN(); st(m.id,'done'); if(!D.call) return; c.speaking=false;
+  const stopN=noiseBed((m.snd||SET.dev.phone).noise); await say(m); stopN(); st(m.id,'done'); if(!D.call) return; c.speaking=false;
   if(m.hang){ await wait(playFx('busy')*1000); st(m.id,'cut'); endCall(true); return } pump() }
 function endCall(notify){ const c=D.call; if(!c) return; D.call=null; clearTimeout(c.to); D.ring&&D.ring(); D.ring=null; D.rb&&D.rb(); D.rb=null; txStop();
   if(notify) Net.pub('cu',{ev:'end',cid:c.cid}); phState('idle'); D.state='idle'; hb(); D.busy=false; if(c.res) c.res(); setTimeout(pump,800) }
@@ -568,7 +595,7 @@ function devCall(m){ const c=D.call;
   if(m.cmd==='ring'){ if(D.busy||c){ Net.pub('cu',{ev:'busy',cid:m.cid}); return } D.q.unshift({id:m.cid,pid:m.cid,who:m.who,live:true,snd:m.snd}); pump(); return }
   if(!c||c.cid!==m.cid) return;
   if(m.cmd==='answer'&&c.dir==='out'&&!c.answered){ clearTimeout(c.to); D.rb&&D.rb(); D.rb=null; callUp(c); return }
-  if(m.cmd==='reject'||m.cmd==='hang'){ SPK.stop=true; speechSynthesis.cancel(); setTimeout(()=>SPK.stop=false,200); D.rb&&D.rb(); D.rb=null; D.ring&&D.ring(); D.ring=null; playFx('busy'); endCall(false) } }
+  if(m.cmd==='reject'||m.cmd==='hang'){ SPK.stop=true; speechSynthesis.cancel(); stopPlay(); setTimeout(()=>SPK.stop=false,200); D.rb&&D.rb(); D.rb=null; D.ring&&D.ring(); D.ring=null; playFx('busy'); endCall(false) } }
 // שמע חי מהמדריך
 function devAudio(m){
   if(D.dev==='phone'){ if(!D.call||!D.call.answered) return; if(m.ev==='end') return endStream(m.sid); if(!m.ev) playChunk(m); return }
@@ -628,13 +655,13 @@ async function unlockKey(pin){ try{ const base=await crypto.subtle.importKey('ra
   const k=await crypto.subtle.deriveKey({name:'PBKDF2',salt:ub64(INV_KEY.salt),iterations:INV_KEY.iter,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['decrypt']);
   const der=await crypto.subtle.decrypt({name:'AES-GCM',iv:ub64(INV_KEY.iv)},k,ub64(INV_KEY.enc));
   SIGNKEY=await crypto.subtle.importKey('pkcs8',der,{name:'ECDSA',namedCurve:'P-256'},false,['sign']); return true }catch(e){ return false } }
-async function makeInvite(name,days){ const p={n:name,e:Math.floor(Date.now()/86400000)+days};
+async function makeInvite(name,days){ const p={n:name,e:Math.floor(Date.now()/86400000)+days}; if(gKey()) p.k=gKey();
   const pl=b64u(new TextEncoder().encode(JSON.stringify(p))); const sig=await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},SIGNKEY,new TextEncoder().encode(pl));
   return pl+'.'+b64u(sig) }
 async function checkInvite(tok){ try{ const [pl,sg]=tok.split('.'); const key=await crypto.subtle.importKey('jwk',INV_KEY.pub,{name:'ECDSA',namedCurve:'P-256'},false,['verify']);
   const ok=await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},key,ub64u(sg),new TextEncoder().encode(pl)); if(!ok) return null;
   const p=JSON.parse(new TextDecoder().decode(ub64u(pl))); if(p.e < Math.floor(Date.now()/86400000)) return {expired:true,n:p.n};
-  return {name:p.n,h:'inv:'+sg.slice(0,16),exp:p.e} }catch(e){ return null } }
+  return {name:p.n,h:'inv:'+sg.slice(0,16),exp:p.e,k:p.k} }catch(e){ return null } }
 const dstr = d => new Date(d*86400000).toLocaleDateString('he-IL');
 async function storedUser(){ const h=LS.get('cd_pin',null); const u=findH(h); if(u) return u;
   const t=LS.get('cd_inv',null); if(t){ const v=await checkInvite(t); if(v&&!v.expired) return v; if(v&&v.expired){ LS.set('cd_inv',null); toast('תוקף הכניסה שלך כמדריך הסתיים – בקשו קישור חדש',5000) } } return null }
@@ -649,7 +676,7 @@ $('pinGo').addEventListener('click',pinTry);
 // פתיחת קישור הזמנה
 (async()=>{ const m=location.hash.match(/inv=([\w\-]+\.[\w\-]+)/); if(!m) return; history.replaceState(null,'',location.pathname+location.search);
   const v=await checkInvite(m[1]); if(!v) return toast('קישור הזמנה לא תקין',5000); if(v.expired) return toast('תוקף הקישור הסתיים – בקשו קישור חדש',5000);
-  LS.set('cd_inv',m[1]); $('goIns').textContent='כניסה כמדריך: '+v.name; toast(`שלום ${v.name}, הטלפון הזה מוגדר כמדריך עד ${dstr(v.exp)}`,5000) })();
+  LS.set('cd_inv',m[1]); if(v.k) LS.set('cd_gkey',v.k); $('goIns').textContent='כניסה כמדריך: '+v.name; toast(`שלום ${v.name}, הטלפון הזה מוגדר כמדריך עד ${dstr(v.exp)}`,5000) })();
 // ---- ניהול מדריכים (מנהל): יצירת קישורי הזמנה ----
 function drawAdm(){ $('t-adm').innerHTML = `<div class="card"><h3>הוספת מדריך</h3>
   <p class="mu">כותבים שם, בוחרים לכמה זמן, ושולחים למדריך את הקישור בוואטסאפ. הוא לוחץ על הקישור – ונכנס כמדריך. אין צורך בקוד ואין צורך לשמור כלום.</p>
@@ -737,12 +764,15 @@ function send(key){
   if(f!=null){ item=base.fu[+f]; dev=item.dev||(item.ch===base.ch&&pdev?pdev:CH(item.ch).d); sid=`${I.ex}:${i}:${f}` }
   else { item=base; dev=pdev; sid=`${I.ex}:${i}:m` }
   const c=CH(item.ch);
-  const msg = { id:sid, pid:`${I.ex}:${i}`, fu:f!=null, dev, text:item.t, who:item.who||(f!=null&&item.ch!==base.ch?c.n:base.who)||c.n, v:{g:c.g,p:c.p,r:c.r}, snd:SET.dev[dev], hang:!!item.hang };
+  const msg = { id:sid, pid:`${I.ex}:${i}`, fu:f!=null, dev, text:item.t, who:item.who||(f!=null&&item.ch!==base.ch?c.n:base.who)||c.n, v:{g:c.g,p:c.p,r:c.r}, snd:SET.dev[dev], hang:!!item.hang, ck:item.ch };
   out(msg, sid);
 }
 function out(msg,sid){ if(msg.dev==='wa'){ const ok=waPost(msg.text,null,msg.who); I.st[sid]={log:[[ok?'נשלח לוואטסאפ':'אין חיבור לשרת',Date.now()]]}; stLine(sid); return }
   if(!online(msg.dev)) toast(`שימו לב: ה${DEV[msg.dev].n} לא מחובר`);
-  const ok = Net.pub('inj/'+msg.dev,msg); I.st[sid]={log:[[ok?'נשלח':'אין חיבור לשרת',Date.now()]]}; stLine(sid) }
+  if(gKey() && msg.ck && msg.text){ I.st[sid]={log:[['מכין קול…',Date.now()]]}; stLine(sid);
+    gSynth(msg.text,msg.ck).then(a=>{ msg.audio=a; pubInj(msg,sid) }).catch(e=>{ toast('קול Google נכשל – מוקרא בקול של המכשיר. '+String(e.message||'').slice(0,80),5000); pubInj(msg,sid) }); return }
+  pubInj(msg,sid) }
+function pubInj(msg,sid){ const ok = Net.pub('inj/'+msg.dev,msg); I.st[sid]={log:[[ok?(msg.audio?'נשלח (קול Google)':'נשלח'):'אין חיבור לשרת',Date.now()]]}; stLine(sid) }
 $('t-run').addEventListener('click',e=>{ const t=e.target.closest('button'); if(!t) return;
   if(t.dataset.send){ send(t.dataset.send); return }
   if(t.dataset.hangup){ if(I.call){ txStop(); Net.pub('cl/phone',{cmd:I.call.st==='in'?'reject':'hang',cid:I.call.cid}); I.ring&&I.ring(); I.ring=null; I.call=null; sheet(false); conDraw() } else Net.pub('ctl/phone',{cmd:'stop'}); toast('השיחה נותקה',1500); return }
@@ -752,7 +782,7 @@ $('t-run').addEventListener('click',e=>{ const t=e.target.closest('button'); if(
   if(t.dataset.sf==='close'){ I.selfAt=null; drawRun(); return }
   if(t.dataset.sf==='res'){ const p=$('sfP').value; if(!p) return toast('הקלידו אחוז'); I.sf.t=`חמ"ל, כאן צחי. עדכון מצב תושבים: ${p} אחוז מהתושבים דיווחו.`; I.sf.ch='cx'; drawRun(); return }
   if(t.dataset.sf==='go'){ const f=I.sf; if(!f.t.trim()) return toast('אין טקסט'); const c=CH(f.ch);
-    out({ id:'free', pid:'free', fu:false, dev:f.dev, text:f.t.trim(), who:f.who.trim()||c.n, v:{g:c.g,p:c.p,r:c.r}, snd:SET.dev[f.dev] }, 'free'); return }
+    out({ id:'free', pid:'free', fu:false, dev:f.dev, text:f.t.trim(), who:f.who.trim()||c.n, v:{g:c.g,p:c.p,r:c.r}, snd:SET.dev[f.dev], ck:f.ch }, 'free'); return }
   if(t.dataset.dev){ setOvr(t.dataset.dev,{dev:t.dataset.v}); drawRun(); return }
   if(t.dataset.ach){ const R=RES[I.ex]=RES[I.ex]||{}; const v=+t.dataset.v; R[t.dataset.ach]=R[t.dataset.ach]===v?0:v; LS.set('cd_res',RES); drawRun(); return }
   if(t.dataset.stop){ Net.pub('ctl/'+t.dataset.stop,{cmd:'stop'}); toast('נשלחה עצירה'); return }
@@ -836,22 +866,33 @@ function drawSet(){
       <div class="setrow"><label>סגירת שידור</label><div class="row" style="flex-wrap:nowrap">${sel('end',s.end,`data-s="${d}.end"`)}<button class="small" data-pv="fx:${s.end}">השמע</button></div></div>`;
     h+=`<div class="setrow"><label>רחש רקע</label><input type="range" min="0" max="1" step="0.05" value="${s.noise}" data-s="${d}.noise"></div>
       <div class="setrow"><label>עוצמה</label><input type="range" min="0.2" max="1" step="0.05" value="${s.vol}" data-s="${d}.vol"></div></div>` });
-  h+=`</div><div class="card"><h3>דמויות וקולות</h3><p class="mu">גובה ומהירות הקול של כל דמות, והמכשיר שאליו היא מוזרמת כברירת מחדל. הבדיקה מושמעת בטלפון שלך.</p>`;
+  const gk=gKey();
+  h+=`</div><div class="card" style="border-color:${gk?'var(--ok)':'#ffd68a'}"><h3>קולות Google (גבר ואישה אמיתיים)</h3>
+    ${gk?`<p style="color:var(--ok)">מחובר. כל ההזרמות מוקראות בקולות של Google לפי הדמות. מדריכים שתזמין יקבלו את החיבור אוטומטית.</p><button class="small" id="gOff">ניתוק</button>`
+    :`<p class="mu">מדביקים כאן את מפתח ה-API של Google Cloud (פעם אחת). המפתח נשמר רק בטלפון הזה.</p>
+    <div class="row" style="flex-wrap:nowrap"><input id="gIn" type="password" autocomplete="off" placeholder="AIza..." style="direction:ltr"><button id="gSet" style="background:var(--ok);color:#03210d">חבר ובדוק</button></div>`}</div>
+    <div class="card"><h3>דמויות וקולות</h3><p class="mu">גובה ומהירות הקול של כל דמות, והמכשיר שאליו היא מוזרמת כברירת מחדל. הבדיקה מושמעת בטלפון שלך.</p>`;
   Object.keys(CH0).forEach(k=>{ const c=CH(k); h+=`<div style="padding:10px 0;border-top:1px solid var(--ln)"><div class="row" style="justify-content:space-between"><b>${esc(c.n)}</b><button class="small" data-say="${k}">בדיקה</button></div>
-    <div class="setrow"><label>קול</label><select data-c="${k}.g"><option value="m" ${c.g==='m'?'selected':''}>גבר</option><option value="f" ${c.g==='f'?'selected':''}>אישה</option></select></div>
+    ${gk?`<div class="setrow"><label>קול Google</label><select data-c="${k}.gv">${GV.map(([v,n])=>`<option value="${v}" ${gvOf(k)===v?'selected':''}>${n}</option>`).join('')}</select></div>`:''}
+    <div class="setrow"><label>קול במכשיר</label><select data-c="${k}.g"><option value="m" ${c.g==='m'?'selected':''}>גבר</option><option value="f" ${c.g==='f'?'selected':''}>אישה</option></select></div>
     <div class="setrow"><label>גובה</label><input type="range" min="0.4" max="1.8" step="0.05" value="${c.p}" data-c="${k}.p"></div>
     <div class="setrow"><label>מהירות</label><input type="range" min="0.6" max="1.5" step="0.05" value="${c.r}" data-c="${k}.r"></div>
     <div class="setrow"><label>מכשיר</label><select data-c="${k}.d">${DK.map(d=>`<option value="${d}" ${c.d===d?'selected':''}>${DEV[d].n}</option>`).join('')}</select></div></div>` });
   h+=`<button class="small" id="resetSet" style="margin-top:10px">החזרת ברירות מחדל</button></div>`;
   $('t-set').innerHTML=h;
 }
-$('t-set').addEventListener('change',e=>{ const t=e.target; const val=t.type==='range'?+t.value:t.value;
+$('t-set').addEventListener('change',e=>{ const t=e.target; if(!t.dataset.s&&!t.dataset.c) return; const val=t.type==='range'?+t.value:t.value;
   if(t.dataset.s){ const [d,k]=t.dataset.s.split('.'); SET.dev[d][k]=val }
   if(t.dataset.c){ const [c,k]=t.dataset.c.split('.'); SET.ch[c]=Object.assign(SET.ch[c]||{},{[k]:val}) }
   LS.set('cd_set',SET); drawSet(); if(I.ex) drawRun() });
 $('t-set').addEventListener('click',async e=>{ const b=e.target.closest('button'); if(!b) return;
   if(b.dataset.pv){ const [k,n]=b.dataset.pv.split(':'); if(k==='ring'){ const s=ringLoop(n); setTimeout(s,3000) } else playFx(n) }
-  if(b.dataset.say){ const c=CH(b.dataset.say); SPK.stop=false; speak(`חמ"ל, כאן ${c.n}. בדיקת קול.`,c) }
+  if(b.dataset.say){ const k=b.dataset.say, c=CH(k), t=`חמ"ל, כאן ${c.n}. בדיקת קול.`; SPK.stop=false; audio();
+    if(gKey()){ try{ await playB64(await gSynth(t,k)) }catch(err){ toast('שגיאה: '+String(err.message).slice(0,120),6000) } } else speak(t,c) }
+  if(b.id==='gOff'){ LS.set('cd_gkey',null); drawSet(); return }
+  if(b.id==='gSet'){ const v=$('gIn').value.trim(); if(!v) return; LS.set('cd_gkey',v); b.disabled=true;
+    try{ await playB64(await gSynth('חמ"ל, כאן רבש"ץ. החיבור לקולות של גוגל עובד. עבור.','rb')); toast('מחובר! שומעים קול גבר?'); drawSet() }
+    catch(err){ LS.set('cd_gkey',null); b.disabled=false; toast('המפתח לא עובד: '+String(err.message).slice(0,140),8000) } return }
   if(b.id==='resetSet'){ SET=JSON.parse(JSON.stringify(SET0)); LS.set('cd_set',SET); drawSet(); toast('הוחזר') } });
 
 // ---- העלאת תרגילים ----
