@@ -116,8 +116,10 @@ h1,h2,h3{margin:0;line-height:1.1}
     <div id="phCall" class="hide"><div class="mu">בשיחה</div><div class="caller" id="callerC"></div><div class="mu" id="callT">00:00</div>
       <div class="callbtns"><button class="cb dec" id="hangBtn">נתק</button></div><div class="tr hide" id="trP"></div></div>
   </div>
+  <div id="vcBox" class="card hide" style="margin:0 16px"></div>
   <div class="devfoot">
     <button id="testBtn">בדיקת קול</button>
+    <button id="vcBtn">קולות</button>
     <button id="trBtn">תמליל: כבוי</button>
     <button id="leaveBtn">יציאה</button>
   </div>
@@ -293,7 +295,7 @@ const DN = d => d==='wa'?'וואטסאפ':DEV[d].n;
 const CH0 = {
   rb:{n:'רבש"ץ',g:'m',p:0.85,r:1.05,d:'civ'}, kv:{n:'כוח בשטח',g:'m',p:1.0,r:1.15,d:'civ'},
   sg:{n:'ש"ג',g:'m',p:0.95,r:1.0,d:'civ'}, tz:{n:'תצפית',g:'f',p:1.15,r:1.05,d:'mil'},
-  pl:{n:'חמ"ל פלוגה / צבא',g:'m',p:0.8,r:1.0,d:'mil'}, hg:{n:'חמ"ל הגמ"ר',g:'m',p:0.75,r:0.95,d:'mil'},
+  pl:{n:'חמ"ל פלוגה / צבא',g:'m',p:0.8,r:1.0,d:'mil'}, hg:{n:'חמ"ל הגמ"ר',g:'f',p:1.1,r:0.95,d:'mil'},
   mk:{n:'מוקד מועצה',g:'f',p:1.2,r:1.0,d:'phone'}, cx:{n:'צח"י',g:'f',p:1.05,r:1.0,d:'phone'},
   tm:{n:'תושב',g:'m',p:0.9,r:1.1,d:'phone'}, tf:{n:'תושבת',g:'f',p:1.3,r:1.1,d:'phone'},
   gn:{n:'גננת',g:'f',p:1.4,r:1.05,d:'phone'}, ag:{n:'קצין / מתקשר זר',g:'m',p:0.6,r:0.9,d:'phone'}
@@ -380,15 +382,20 @@ function noiseBed(level){ if(!level) return ()=>{}; const a=audio(),s=a.createBu
 let VOICES=[];
 function loadVoices(){ try{ VOICES=speechSynthesis.getVoices().filter(v=>/^(he|iw)/i.test(v.lang)) }catch(e){} }
 if('speechSynthesis' in window){ loadVoices(); speechSynthesis.onvoiceschanged=loadVoices }
-function pickVoice(g){ if(!VOICES.length) return null; const F=/female|woman|hila|carmit|נקבה|אישה/i;
-  if(g==='f') return VOICES.find(v=>F.test(v.name))||VOICES[VOICES.length-1];
-  return VOICES.find(v=>!F.test(v.name)&&/male|asaf|avri|גבר/i.test(v.name))||VOICES[0] }
+const VMAP = LS.get('cd_vmap',{});
+function pickVoice(g){ if(!VOICES.length) return null; const pref=VOICES.find(v=>v.name===VMAP[g]); if(pref) return pref;
+  const F=/female|woman|hila|carmit|נקבה|אישה/i, M=/(^|[^e])male|asaf|avri|גבר/i;
+  if(g==='f') return VOICES.find(v=>F.test(v.name))||VOICES.find(v=>!M.test(v.name))||VOICES[0];
+  return VOICES.find(v=>M.test(v.name)&&!F.test(v.name))||VOICES.find(v=>!F.test(v.name))||VOICES[0] }
+// כשיש רק קול עברי אחד במכשיר: מנמיכים חזק את הקול לדמויות גבר ומגביהים לנשים
+function pitchFor(v,vo){ const one = VOICES.length<2 || (VMAP.m&&VMAP.m===VMAP.f); let p=v.p||1;
+  if(one||!vo){ p = v.g==='m' ? Math.min(p,0.55) : Math.max(p,1.15) } return Math.max(0.1,Math.min(2,p)) }
 const wait = ms => new Promise(r=>setTimeout(r,ms));
 async function speak(text,v){ if(!('speechSynthesis' in window)) return; speechSynthesis.cancel();
   const parts = String(text).split(/(?<=[.!?…])\s+/).filter(s=>s.trim());
   for(const s of parts){ if(SPK.stop) return;
     await new Promise(res=>{ const u=new SpeechSynthesisUtterance(s); u.lang='he-IL'; const vo=pickVoice(v.g); if(vo) u.voice=vo;
-      u.pitch=Math.max(0.1,Math.min(2,v.p||1)); u.rate=Math.max(0.5,Math.min(1.6,v.r||1)); u.volume=1;
+      u.pitch=pitchFor(v,vo); u.rate=Math.max(0.5,Math.min(1.6,v.r||1)); u.volume=1;
       let done=false; const fin=()=>{if(!done){done=true;res()}}; u.onend=fin; u.onerror=fin;
       setTimeout(fin, 2500 + s.length*160/(u.rate)); speechSynthesis.speak(u) }); }
 }
@@ -571,6 +578,15 @@ function devAudio(m){
   if(!D.live){ D.live=true; radioState('rx','חמ"ל') } playChunk(m) }
 // ---- כפתורי מכשיר ----
 $('testBtn').addEventListener('click',test);
+$('vcBtn').addEventListener('click',()=>{ loadVoices(); const box=$('vcBox'); if(!box.classList.contains('hide')) return box.classList.add('hide');
+  const opt=g=>`<option value="">אוטומטי</option>`+VOICES.map(v=>`<option ${VMAP[g]===v.name?'selected':''}>${esc(v.name)}</option>`).join('');
+  box.innerHTML = `<b>קולות במכשיר הזה</b><p class="mu" style="margin:4px 0">${VOICES.length?`נמצאו ${VOICES.length} קולות עבריים.`:'לא נמצא קול עברי – התקינו עברית ב-Google Text-to-Speech.'}${VOICES.length===1?' יש רק קול אחד, ולכן קול "גבר" יהיה אותו קול בגובה נמוך. לקול גבר אמיתי: במחשב Windows פתחו את האתר בדפדפן Edge.':''}</p>
+    <div class="setrow"><label>קול גבר</label><div class="row" style="flex-wrap:nowrap"><select id="vcM">${opt('m')}</select><button class="small" data-vt="m">נסה</button></div></div>
+    <div class="setrow"><label>קול אישה</label><div class="row" style="flex-wrap:nowrap"><select id="vcF">${opt('f')}</select><button class="small" data-vt="f">נסה</button></div></div>`;
+  box.classList.remove('hide') });
+$('vcBox').addEventListener('change',e=>{ if(e.target.id==='vcM') VMAP.m=e.target.value; if(e.target.id==='vcF') VMAP.f=e.target.value; LS.set('cd_vmap',VMAP) });
+$('vcBox').addEventListener('click',e=>{ const b=e.target.closest('[data-vt]'); if(!b) return; SPK.stop=false; audio();
+  speak(b.dataset.vt==='m'?'חמ"ל, כאן רבש"ץ. בדיקת קול גבר. עבור.':'חמ"ל, כאן מוקד מועצה. בדיקת קול אישה.', b.dataset.vt==='m'?{g:'m',p:0.85,r:1}:{g:'f',p:1.2,r:1}) });
 $('trBtn').addEventListener('click',()=>{ D.tr=!D.tr; $('trBtn').textContent='תמליל: '+(D.tr?'פעיל':'כבוי'); $('trR').classList.toggle('hide',!D.tr); $('trP').classList.toggle('hide',!D.tr) });
 $('leaveBtn').addEventListener('click',()=>{ Net.stop(); clearInterval(D.hbh); LS.set('cd_dev',null); try{D.wl&&D.wl.release()}catch(e){} location.href=location.pathname });
 
@@ -590,7 +606,7 @@ function setOvr(key,patch){ const id=I.ex; const isUser=USER.find(e=>e.id===id);
 function startIns(){
   I.code = LS.get('cd_code',null) || String(Math.floor(10000+Math.random()*89999)); LS.set('cd_code',I.code);
   show('ins'); $('insCode').textContent=$('codeAgain').textContent=I.code;
-  Net.on = { hb:(m)=>{ I.hb[m.dev]={t:Date.now(),s:m.s}; chips() }, st:(m)=>{ (I.st[m.id]=I.st[m.id]||{log:[]}).log.push([m.s,Date.now()]); I.hb[m.dev]={t:Date.now(),s:m.s==='ringing'?'ring':m.s==='answered'||m.s==='playing'&&m.dev==='phone'?'call':m.s==='playing'?'rx':'idle'}; chips(); stLine(m.id) },
+  Net.on = { hb:(m)=>{ I.hb[m.dev]={t:Date.now(),s:m.s}; if(m.dev==='phone'&&m.s==='idle'&&I.call&&I.call.st==='active'&&Date.now()-(I.call.t0||0)>8000){ I.call=null; txStop(); sheet(false); conDraw() } chips() }, st:(m)=>{ (I.st[m.id]=I.st[m.id]||{log:[]}).log.push([m.s,Date.now()]); I.hb[m.dev]={t:Date.now(),s:m.s==='ringing'?'ring':m.s==='answered'||m.s==='playing'&&m.dev==='phone'?'call':m.s==='playing'?'rx':'idle'}; chips(); stLine(m.id) },
     ptt:(m)=>{ I.ptt[m.dev]=!!m.on; chips(); conDraw() },
     'au/up':(m,t)=>insAudio(m,t.split('/')[2]), cu:(m)=>insCall(m) };
   waSetup((I.me&&I.me.name)||'מדריך',true); Object.assign(Net.on, waHandlers());
@@ -756,7 +772,8 @@ I.call=null;
 function insAudio(m,dev){ if(dev==='phone'&&!(I.call&&I.call.st==='active')) return;
   if(m.ev==='end'){ endStream(m.sid); return } if(m.ev==='start') return; playChunk(m) }
 function insCall(m){
-  if(m.ev==='dial'){ if(I.call){ Net.pub('cl/phone',{cmd:'reject',cid:m.cid}); return }
+  if(m.ev==='dial'){ if(I.call){ txStop(); I.ring&&I.ring(); I.ring=null; I.call=null }
+    toast('שיחה נכנסת מהחניכים אל: '+m.to,5000); navigator.vibrate&&navigator.vibrate([300,200,300]);
     I.call={cid:m.cid,who:m.to,st:'in'}; I.ring=ringLoop('soft'); sheet(true) }
   else if(m.ev==='answer'){ I.call={cid:m.cid,who:m.who,st:'active',t0:Date.now()} ; if(I.sheetOpen) sheet(true) }
   else if(m.ev==='end'||m.ev==='busy'){ if(I.call&&I.call.cid===m.cid){ I.ring&&I.ring(); I.ring=null; txStop(); I.call=null; if(m.ev==='busy') toast('הטלפון של החניכים תפוס'); else toast('השיחה הסתיימה',1500); sheet(false) } }
